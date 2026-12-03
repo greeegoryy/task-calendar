@@ -5,6 +5,7 @@ import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
+import plLocale from '@fullcalendar/core/locales/pl';
 
 import type {
   DateSelectArg,
@@ -35,6 +36,8 @@ type TaskCalendarProps = {
   onSessionExpired: () => void;
 };
 
+const compactViewport = '(max-width: 760px), (pointer: coarse) and (max-width: 1000px) and (max-height: 500px)';
+
 function blank(
   start = new Date(),
   end = new Date(Date.now() + 3600000)
@@ -63,6 +66,21 @@ function payload(draft: Draft) {
 export default function TaskCalendar({
   onSessionExpired
 }: TaskCalendarProps) {
+  const [compact, setCompact] = useState(
+    () => isIOS || window.matchMedia(compactViewport).matches
+  );
+  const [monthView, setMonthView] = useState(compact);
+  const fitMonth = compact && monthView;
+
+  useEffect(() => {
+    if (isIOS) return;
+    const viewport = window.matchMedia(compactViewport);
+    const update = () => setCompact(viewport.matches);
+    update();
+    viewport.addEventListener('change', update);
+    return () => viewport.removeEventListener('change', update);
+  }, []);
+
   const [tasks, setTasks] = useState<Task[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
@@ -211,7 +229,7 @@ export default function TaskCalendar({
   };
 
   return (
-    <div className="shell task-calendar">
+    <div className={`shell task-calendar${compact ? ' task-calendar--compact' : ''}${fitMonth ? ' task-calendar--fit-month' : ''}`}>
       <header>
         <div>
           <span className="eyebrow">
@@ -253,10 +271,20 @@ export default function TaskCalendar({
             timeGridPlugin,
             interactionPlugin
           ]}
-          initialView={isIOS ? 'timeGridDay' : 'timeGridWeek'}
-          locale="pl"
+          initialView={compact ? 'dayGridMonth' : 'timeGridWeek'}
+          datesSet={({ view }) => setMonthView(view.type === 'dayGridMonth')}
+          locale={plLocale}
           firstDay={1}
-          height="auto"
+          height={fitMonth ? '100%' : 'auto'}
+          views={compact ? {
+            dayGridMonth: {
+              fixedWeekCount: false,
+              showNonCurrentDates: false,
+              dayMaxEventRows: true,
+              displayEventTime: false,
+              moreLinkText: count => `+${count}`
+            }
+          } : undefined}
           nowIndicator
           selectable
           editable
@@ -265,10 +293,12 @@ export default function TaskCalendar({
           slotMinTime="06:00:00"
           slotMaxTime="23:00:00"
           slotDuration="00:30:00"
-          headerToolbar={isIOS
+          headerToolbar={compact
             ? { start: 'title', center: '', end: 'prev,next today' }
             : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay' }}
-          footerToolbar={isIOS ? { start: '', center: 'dayGridMonth,timeGridDay', end: '' } : false}
+          footerToolbar={compact
+            ? { start: '', center: isIOS ? 'dayGridMonth,timeGridDay' : 'dayGridMonth,timeGridWeek,timeGridDay', end: '' }
+            : false}
           buttonText={{
             today: 'Dzisiaj',
             month: 'Miesiąc',

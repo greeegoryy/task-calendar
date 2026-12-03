@@ -150,9 +150,9 @@ export default function App() {
   }
 
   return (
-    <>
+    <div className={appScreen === 'admin' && user.is_admin ? undefined : 'calendar-session'}>
       <div
-        className="shell"
+        className="shell session-toolbar"
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -225,6 +225,6 @@ export default function App() {
           onSessionExpired={handleSessionExpired}
         />
       )}
-    </>
+    </div>
   );
 }

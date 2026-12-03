@@ -968,7 +968,7 @@ main > section a:hover {
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) and (max-height: 500px) {
   .dailyflow-ios #root {
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -984,16 +984,111 @@ main > section a:hover {
     font-size: 16px;
   }
 
-  .dailyflow-ios .task-calendar .fc {
-    min-width: 0;
+  .calendar-session {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--calendar-safe-area, 0px));
   }
 
-  .dailyflow-ios .task-calendar .fc-toolbar-title {
+  .dailyflow-ios .calendar-session {
+    --calendar-safe-area: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  }
+
+  .calendar-session > .session-toolbar {
+    width: 100%;
+    margin: 0 auto;
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+
+  .calendar-session > .session-toolbar button,
+  .task-calendar--compact > header button {
+    min-height: 36px;
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+
+  .calendar-session > .session-toolbar span {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+
+  .task-calendar--compact {
+    width: 100%;
+    margin: 0 auto;
+    padding: 4px 8px 8px;
+  }
+
+  .task-calendar--compact > header {
+    gap: 8px;
+    padding: 0 2px;
+    margin-bottom: 6px;
+  }
+
+  .task-calendar--compact > header .eyebrow,
+  .task-calendar--compact > header p {
+    display: none;
+  }
+
+  .task-calendar--compact .fc-toolbar-title {
     font-size: 16px;
   }
 
-  .dailyflow-ios .task-calendar > header {
-    flex-wrap: wrap;
+  .task-calendar--compact .fc .fc-header-toolbar,
+  .task-calendar--compact .fc .fc-footer-toolbar {
+    margin: 4px 0;
+    gap: 3px 6px;
+  }
+
+  .task-calendar--compact .fc .fc-button {
+    padding: 5px 7px;
+    min-height: 34px;
+    font-size: 13px;
+  }
+
+  .task-calendar--compact .fc:has(.fc-timeGridDay-view) {
+    min-width: 0;
+  }
+
+  .task-calendar--fit-month {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .task-calendar--fit-month > main {
+    flex: 1;
+    min-height: 204px;
+    padding: 3px 4px;
+    overflow: visible;
+  }
+
+  .task-calendar--fit-month .fc {
+    min-width: 0;
+  }
+
+  .task-calendar--fit-month .fc-col-header-cell,
+  .task-calendar--fit-month .fc-daygrid-day-number {
+    font-size: 12px;
+  }
+
+  .task-calendar--fit-month .fc-daygrid-day-number {
+    padding: 2px 3px;
+  }
+
+  .task-calendar--fit-month .fc-daygrid-day-events {
+    margin-bottom: 1px;
+  }
+
+  .task-calendar--fit-month .fc-daygrid-event {
+    padding: 1px 2px;
+    font-size: 10px;
+  }
+
+  .task-calendar--fit-month .fc-daygrid-more-link {
+    padding: 0 3px;
+    font-size: 11px;
   }
 
   .dailyflow-ios .overlay {
