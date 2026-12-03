@@ -12,10 +12,11 @@ from fastapi import (
     HTTPException,
     Response,
 )
-from sqlalchemy import select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.admin_auth import has_other_active_admin, lock_admin_roles
 from app.activation import (
     generate_activation_token,
     get_activation_expiry,
@@ -30,6 +31,7 @@ from app.models.user_session import UserSession
 from app.schemas.auth import (
     ActivateAccountInput,
     ActivateAccountResponse,
+    DeleteAccountInput,
     LoginInput,
     LoginResponse,
     RegisterInput,
@@ -37,7 +39,7 @@ from app.schemas.auth import (
     UserOut,
 )
 from app.security import hash_password, verify_password
-from app.session_auth import get_current_user
+from app.session_auth import SESSION_COOKIE_NAME, get_current_user
 from app.session_security import (
     SESSION_TTL,
     generate_session_token,
@@ -55,8 +57,6 @@ REGISTER_MESSAGE = (
 )
 
 LOGIN_ERROR = "Invalid email or password."
-
-SESSION_COOKIE_NAME = "dailyflow_session"
 
 
 # =========================
@@ -289,6 +289,69 @@ def get_me(
     return current_user
 
 
+@router.delete("/me", status_code=204)
+def delete_account(
+    payload: DeleteAccountInput,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    lock_admin_roles(db)
+    user = db.scalar(
+        select(User)
+        .where(User.id == current_user.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=401, detail="Not authenticated.")
+
+    if user.password_hash is None or not verify_password(
+        payload.password, user.password_hash
+    ):
+        raise HTTPException(status_code=403, detail="Incorrect password.")
+
+    if user.is_admin and not has_other_active_admin(db, user.id):
+        raise HTTPException(
+            status_code=409, detail="Cannot remove the last active administrator."
+        )
+
+    user_id, email = user.id, user.email
+    db.execute(delete(AuditLog).where(AuditLog.user_id == user_id))
+
+    # Foreign keys remove tasks, sessions and activation tokens in this transaction.
+    db.delete(user)
+    db.flush()
+
+    # Admin events can contain the deleted user's details even if someone else acted.
+    db.execute(
+        delete(AuditLog).where(
+            or_(
+                and_(AuditLog.resource_type == "user", AuditLog.resource_id == user_id),
+                AuditLog.details["task_owner_id"].as_string() == str(user_id),
+                AuditLog.details["task_owner_email"].as_string() == email,
+                AuditLog.details["target_email"].as_string() == email,
+            )
+        )
+    )
+
+    db.commit()
+    clear_session_cookie(response)
+
+
+def clear_session_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        secure=os.getenv(
+            "COOKIE_SECURE",
+            "true",
+        ).lower() == "true",
+        httponly=True,
+        samesite="lax",
+    )
+
+
 # =========================
 # LOGOUT + AUDIT
 # =========================
@@ -330,15 +393,5 @@ def logout(
             # Revocation and audit event are committed together.
             db.commit()
 
-    response.delete_cookie(
-        key=SESSION_COOKIE_NAME,
-        path="/",
-        secure=os.getenv(
-            "COOKIE_SECURE",
-            "true",
-        ).lower() == "true",
-        httponly=True,
-        samesite="lax",
-    )
-
+    clear_session_cookie(response)
     return {"message": "Logged out successfully."}

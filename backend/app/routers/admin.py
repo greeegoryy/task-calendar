@@ -3,10 +3,10 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select, text, or_
+from sqlalchemy import func, select, or_
 from sqlalchemy.orm import Session
 
-from app.admin_auth import get_current_admin
+from app.admin_auth import get_current_admin, has_other_active_admin, lock_admin_roles
 from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.task import Task
@@ -214,9 +214,7 @@ def update_user_role(
     db: Session = Depends(get_db),
 ):
     try:
-        db.execute(
-            text("SELECT pg_advisory_xact_lock(22012)")
-        )
+        lock_admin_roles(db)
 
         actor = lock_admin(db, current_admin)
 
@@ -244,21 +242,16 @@ def update_user_role(
                 detail="Cannot grant admin role to an inactive user.",
             )
 
-        if target_user.is_admin and not payload.is_admin:
-            active_admin_count = db.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(
-                    User.is_admin.is_(True),
-                    User.is_active.is_(True),
-                )
-            ) or 0
-
-            if target_user.is_active and active_admin_count <= 1:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Cannot remove the last active administrator.",
-                )
+        if (
+            target_user.is_admin
+            and target_user.is_active
+            and not payload.is_admin
+            and not has_other_active_admin(db, target_user.id)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot remove the last active administrator.",
+            )
 
         old_role = target_user.is_admin
         target_user.is_admin = payload.is_admin

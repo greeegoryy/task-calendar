@@ -19,10 +19,10 @@ class Task(Base):
     )
 
     user_id: Mapped[UUID | None] = mapped_column(
-    PG_UUID(as_uuid=True),
-    ForeignKey("users.id"),
-    nullable=True,
-    index=True
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", name="fk_tasks_user_id_users", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
     )
 
     title: Mapped[str] = mapped_column(
