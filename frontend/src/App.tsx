@@ -208,7 +208,7 @@ export default function App() {
             onClick={() => setAppScreen('account')}
             disabled={appScreen === 'account'}
           >
-            Konto: {user.first_name}
+            Ustawienia konta
           </button>
 
           <button

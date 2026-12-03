@@ -42,7 +42,7 @@ The application interface is in Polish. The labels below match what you see on s
 
 The calendar opens in Month view on phones and desktops. The selected day stays highlighted when you close the form. Click or tap another day to move the highlight. On a phone, tap a `+N` label to see the remaining tasks for a busy day.
 
-To remove your own account, open **Konto** (Account), choose **Usuń konto** (Delete account), and confirm with your current password. This removes your account and its tasks from the active database and signs you out on all devices. Existing backup copies age out under the configured retention policy. The last active administrator must grant administrator access to another active user before deleting their account.
+To remove your own account, open **Ustawienia konta** (Account settings) next to **Wyloguj** (Sign out). Choose **Usuń konto** (Delete account) and confirm with your current password. This removes your account and its tasks from the active database and signs you out on all devices. Existing backup copies age out under the configured retention policy. The last active administrator must grant administrator access to another active user before deleting their account.
 
 If you reuse an email address, check whether the account already exists. For a new demo, use another address under `example.com`. Mailpit captures the message locally.
 

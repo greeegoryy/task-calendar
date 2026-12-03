@@ -1005,23 +1005,18 @@ main > section a:hover {
     --calendar-safe-area: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
   }
 
-  .calendar-session > .session-toolbar {
+  .session-toolbar {
     width: 100%;
     margin: 0 auto;
     padding: 6px 10px;
     flex-shrink: 0;
   }
 
-  .calendar-session > .session-toolbar button,
+  .session-toolbar button,
   .task-calendar--compact > header button {
     min-height: 36px;
     padding: 6px 9px;
     font-size: 13px;
-  }
-
-  .calendar-session > .session-toolbar span {
-    font-size: 13px;
-    overflow-wrap: anywhere;
   }
 
   .task-calendar--compact {
@@ -1113,9 +1108,9 @@ main > section a:hover {
 }
 
 .session-account {
-  max-width: min(45vw, 260px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #3730a3;
   white-space: nowrap;
 }
 

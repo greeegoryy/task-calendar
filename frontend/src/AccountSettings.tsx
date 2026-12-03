@@ -50,7 +50,7 @@ export default function AccountSettings({
   return (
     <div className="shell">
       <main>
-        <h1>Konto</h1>
+        <h1>Ustawienia konta</h1>
         <p>{email}</p>
         <p>Usunięcie konta trwale usuwa Twoje zadania i kończy wszystkie sesje.</p>
         {isAdmin && (
