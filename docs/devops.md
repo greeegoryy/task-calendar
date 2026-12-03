@@ -1,6 +1,6 @@
-# DailyFlow DevOps Architecture
+# Planoriva DevOps Architecture
 
-DailyFlow demonstrates how a containerized application moves from a Git change to a deployed service backed by PostgreSQL. This document describes the local environment, the CI/CD pipeline, the infrastructure on Google Kubernetes Engine (GKE), and the resources managed with Terraform.
+Planoriva demonstrates how a containerized application moves from a Git change to a deployed service backed by PostgreSQL. This document describes the local environment, the CI/CD pipeline, the infrastructure on Google Kubernetes Engine (GKE), and the resources managed with Terraform.
 
 ## Environments and build artifacts
 
@@ -66,7 +66,7 @@ On November 27, 2026, a verified release passed CI and CD, including the migrati
 
 ## Rollback drill in kind
 
-Run [DailyFlow rollback drill](../.github/workflows/rollback-drill.yml) manually from the **Actions** tab. It creates a temporary kind cluster on a GitHub runner, builds the actual frontend image, and uses a test backend to serve `/health`.
+Run [Planoriva rollback drill](../.github/workflows/rollback-drill.yml) manually from the **Actions** tab. It creates a temporary kind cluster on a GitHub runner, builds the actual frontend image, and uses a test backend to serve `/health`.
 
 1. Deploy a working frontend image and verify it with the same smoke-test script used by CD.
 2. Deploy a variant whose Nginx configuration returns HTTP 503 for `/health`. The rollout completes, and the smoke test detects the failure.

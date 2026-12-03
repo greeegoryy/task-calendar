@@ -16,7 +16,7 @@ from app.routers.tasks import router as tasks_router
 # =========================
 
 app = FastAPI(
-    title="DailyFlow API",
+    title="Planoriva API",
     version="1.0.0"
 )
 

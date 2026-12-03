@@ -13,7 +13,7 @@ import type {
   EventDropArg
 } from '@fullcalendar/core';
 
-import type { EventResizeDoneArg } from '@fullcalendar/interaction';
+import type { DateClickArg, EventResizeDoneArg } from '@fullcalendar/interaction';
 
 import { apiRequest, ApiError, isIOS } from './api';
 import { localValue, toLocal } from './dates';
@@ -37,6 +37,7 @@ type TaskCalendarProps = {
 };
 
 const compactViewport = '(max-width: 760px), (pointer: coarse) and (max-width: 1000px) and (max-height: 500px)';
+const slotMinutes = 30;
 
 function blank(
   start = new Date(),
@@ -83,6 +84,7 @@ export default function TaskCalendar({
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -112,8 +114,25 @@ export default function TaskCalendar({
     void refresh();
   }, [refresh]);
 
+  const createOnCalendar = (start: Date, end: Date) => {
+    setPickedDay(toLocal(start).slice(0, 10));
+    setDraft(blank(start, end));
+  };
+
+  const clickDate = ({ date, allDay }: DateClickArg) => {
+    const end = new Date(date);
+    if (allDay) {
+      end.setDate(end.getDate() + 1);
+    } else {
+      end.setMinutes(end.getMinutes() + slotMinutes);
+    }
+
+    createOnCalendar(date, end);
+  };
+
   const select = (info: DateSelectArg) => {
-    setDraft(blank(info.start, info.end));
+    createOnCalendar(info.start, info.end);
+    info.view.calendar.unselect();
   };
 
   const edit = (info: EventClickArg) => {
@@ -236,7 +255,7 @@ export default function TaskCalendar({
             PERSONAL PRODUCTIVITY
           </span>
 
-          <h1>DailyFlow</h1>
+          <h1>Planoriva</h1>
 
           <p>
             Zaplanuj dzień. Zrealizuj to, co ważne.
@@ -287,12 +306,13 @@ export default function TaskCalendar({
           } : undefined}
           nowIndicator
           selectable
+          selectMinDistance={4}
           editable
           selectMirror
           allDaySlot={false}
           slotMinTime="06:00:00"
           slotMaxTime="23:00:00"
-          slotDuration="00:30:00"
+          slotDuration={{ minutes: slotMinutes }}
           headerToolbar={compact
             ? { start: 'title', center: '', end: 'prev,next today' }
             : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay' }}
@@ -316,6 +336,10 @@ export default function TaskCalendar({
             borderColor: task.color,
             classNames: task.completed ? ['done'] : []
           }))}
+          dayCellClassNames={({ date }) =>
+            pickedDay === toLocal(date).slice(0, 10) ? ['calendar-picked-day'] : []
+          }
+          dateClick={clickDate}
           select={select}
           eventClick={edit}
           eventDrop={move}

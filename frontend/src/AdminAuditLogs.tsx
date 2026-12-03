@@ -226,7 +226,7 @@ export default function AdminAuditLogs({
 
           <p>
             Monitoruj zdarzenia i operacje wykonywane
-            przez użytkowników DailyFlow.
+            przez użytkowników Planoriva.
           </p>
 
         </div>
