@@ -202,5 +202,5 @@ jobs:
 
       - name: Smoke test through public HTTPS
         env:
-          DAILYFLOW_URL: https://dailyflow-app.duckdns.org
-        run: bash scripts/smoke-test.sh "$DAILYFLOW_URL"
+          APP_URL: https://dailyflow-app.duckdns.org
+        run: bash scripts/smoke-test.sh "$APP_URL"

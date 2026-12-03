@@ -12,7 +12,7 @@ os.environ.setdefault("SMTP_HOST", "localhost")
 os.environ.setdefault("SMTP_PORT", "1025")
 os.environ.setdefault(
     "SMTP_FROM_EMAIL",
-    "noreply@dailyflow.local",
+    "noreply@planoriva.local",
 )
 
 from fastapi.testclient import TestClient

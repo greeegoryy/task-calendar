@@ -28,7 +28,7 @@ services:
       DATABASE_URL: *database_url
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
-      SMTP_FROM_EMAIL: noreply@dailyflow.local
+      SMTP_FROM_EMAIL: noreply@planoriva.local
       COOKIE_SECURE: "false"
     depends_on:
       migrate:

@@ -532,7 +532,7 @@ main > section a:hover {
 }
 
 /* =========================================
-   DAILYFLOW AUTHENTICATION
+   AUTHENTICATION
    ========================================= */
 
 .auth-page {
@@ -980,18 +980,18 @@ main > section a:hover {
 }
 
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) and (max-height: 500px) {
-  .dailyflow-ios #root {
+  .capacitor-ios #root {
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
 
-  .dailyflow-ios .auth-content {
+  .capacitor-ios .auth-content {
     min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 
-  .dailyflow-ios input:not([type=checkbox]),
-  .dailyflow-ios select,
-  .dailyflow-ios textarea {
+  .capacitor-ios input:not([type=checkbox]),
+  .capacitor-ios select,
+  .capacitor-ios textarea {
     font-size: 16px;
   }
 
@@ -1001,7 +1001,7 @@ main > section a:hover {
     height: calc(100dvh - var(--calendar-safe-area, 0px));
   }
 
-  .dailyflow-ios .calendar-session {
+  .capacitor-ios .calendar-session {
     --calendar-safe-area: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
   }
 
@@ -1102,12 +1102,12 @@ main > section a:hover {
     font-size: 11px;
   }
 
-  .dailyflow-ios .overlay {
+  .capacitor-ios .overlay {
     padding: max(12px, env(safe-area-inset-top)) 12px
       max(12px, env(safe-area-inset-bottom));
   }
 
-  .dailyflow-ios .modal {
+  .capacitor-ios .modal {
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
   }
 }

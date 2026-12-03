@@ -58,7 +58,7 @@ resource "google_storage_bucket_iam_member" "backup_writer" {
 
 resource "google_logging_metric" "backup_success" {
   name        = local.metric_name
-  description = "Confirmed uploads of DailyFlow PostgreSQL backups."
+  description = "Confirmed uploads of Planoriva PostgreSQL backups."
   filter      = <<-FILTER
     resource.type="k8s_container"
     resource.labels.project_id="${var.project_id}"
@@ -76,7 +76,7 @@ resource "google_logging_metric" "backup_success" {
 }
 
 resource "google_monitoring_alert_policy" "stale_backup" {
-  display_name          = "DailyFlow PostgreSQL backup is stale"
+  display_name          = "Planoriva PostgreSQL backup is stale"
   combiner              = "OR"
   enabled               = var.enable_freshness_alert
   notification_channels = var.notification_channel_names
@@ -90,7 +90,7 @@ resource "google_monitoring_alert_policy" "stale_backup" {
 
   documentation {
     mime_type = "text/markdown"
-    content   = "No confirmed DailyFlow backup upload has been observed in 20 hours. Check the CronJob, last Job logs, and newest object in the backup bucket."
+    content   = "No confirmed Planoriva backup upload has been observed in 20 hours. Check the CronJob, last Job logs, and newest object in the backup bucket."
   }
 
   conditions {

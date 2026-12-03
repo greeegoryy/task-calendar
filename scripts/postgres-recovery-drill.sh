@@ -4,11 +4,11 @@ set -euo pipefail
 repo_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 docker info --format '{{.ServerVersion}}' >/dev/null
 
-work_dir=$(mktemp -d "${TMPDIR:-/tmp}/dailyflow-recovery-XXXXXXXX")
+work_dir=$(mktemp -d "${TMPDIR:-/tmp}/planoriva-recovery-XXXXXXXX")
 project_prefix=$(basename "$work_dir" | tr '[:upper:]' '[:lower:]')
 source_project=${project_prefix}-source
 restore_project=${project_prefix}-restore
-export DAILYFLOW_DRILL_IMAGE=dailyflow-postgres-drill:${project_prefix}
+export POSTGRES_DRILL_IMAGE=planoriva-postgres-drill:${project_prefix}
 export POSTGRES_PASSWORD=local_recovery_drill
 export COMPOSE_PROFILES=
 
@@ -27,7 +27,7 @@ cleanup() {
   fi
   "${restore_stack[@]}" down --volumes --remove-orphans --rmi local || status=1
   "${source_stack[@]}" down --volumes --remove-orphans --rmi local || status=1
-  docker image rm "$DAILYFLOW_DRILL_IMAGE" >/dev/null 2>&1 || true
+  docker image rm "$POSTGRES_DRILL_IMAGE" >/dev/null 2>&1 || true
   rm -f "$work_dir/compose.override.yaml" "$work_dir/calendar.dump"
   rmdir "$work_dir"
   exit "$status"
@@ -39,9 +39,9 @@ trap 'exit 143' TERM
 cat > "$work_dir/compose.override.yaml" <<'YAML'
 services:
   migrate:
-    image: ${DAILYFLOW_DRILL_IMAGE:?}
+    image: ${POSTGRES_DRILL_IMAGE:?}
   backend:
-    image: ${DAILYFLOW_DRILL_IMAGE:?}
+    image: ${POSTGRES_DRILL_IMAGE:?}
     ports: !reset []
   frontend:
     ports: !override ["127.0.0.1::80"]
