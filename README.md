@@ -5,7 +5,7 @@ Planoriva is an AI-assisted learning project built to practice DevOps. It uses a
 
 GitHub Actions builds the images and publishes them to GitHub Container Registry. The deployment pipeline authenticates to Google Cloud through Workload Identity Federation, runs database migrations before rolling out the application on Google Kubernetes Engine, and checks the public HTTPS endpoint after deployment.\
 
-You can access app directly form this address: https://dailyflow-app.duckdns.org/
+Open [Planoriva](https://dailyflow-app.duckdns.org/) in your browser.
 
 ## Run locally with Docker
 

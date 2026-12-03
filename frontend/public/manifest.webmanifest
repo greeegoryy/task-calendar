@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Planoriva",
+  "short_name": "Planoriva",
+  "lang": "pl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/planoriva-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}
