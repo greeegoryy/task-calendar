@@ -7,7 +7,7 @@ import Login from './Login';
 import Register from './Register';
 import TaskCalendar from './TaskCalendar';
 
-import { apiRequest, ApiError } from './api';
+import { apiRequest, ApiError, isIOS } from './api';
 
 type User = {
   id: string;
@@ -17,7 +17,7 @@ type User = {
   is_admin: boolean;
 };
 
-type AuthScreen = 'login' | 'register';
+type AuthScreen = 'login' | 'register' | 'activate';
 type AppScreen = 'calendar' | 'admin';
 
 export default function App() {
@@ -108,6 +108,17 @@ export default function App() {
   }
 
   if (!user) {
+    const openActivation = isIOS
+      ? () => {
+        setError('');
+        setAuthScreen('activate');
+      }
+      : undefined;
+
+    if (authScreen === 'activate') {
+      return <ActivateAccount onBackToLogin={() => setAuthScreen('login')} />;
+    }
+
     return (
       <>
         {error && (
@@ -118,6 +129,7 @@ export default function App() {
 
         {authScreen === 'register' ? (
           <Register
+            onActivateClick={openActivation}
             onLoginClick={() => {
               setError('');
               setAuthScreen('login');
@@ -125,6 +137,7 @@ export default function App() {
           />
         ) : (
           <Login
+            onActivateClick={openActivation}
             onLoginSuccess={handleLoginSuccess}
             onRegisterClick={() => {
               setError('');

@@ -84,3 +84,20 @@ bash scripts/smoke-test.sh http://localhost:3000
 | Docker Compose | A fresh database started, Alembic migrations completed, and the smoke test passed through Nginx. The test ran on separate ports because the default instance was already running. |
 | Local application | HTTP checks covered registration, Mailpit, activation, sign-in, task creation and completion, local administrator setup, editing through the administrator API, audit, deletion, and sign-out. All 42 backend tests passed against PostgreSQL. |
 | Public GKE deployment | The HTTPS smoke test passed on its first attempt for both the home page and `/health`. [GitHub Actions runs](https://github.com/greeegoryy/task-calendar/actions) |
+
+## 6. Run the iPhone build
+
+The repository includes an iPhone target built with Capacitor 8. Build and sign it on a Mac with Node.js 22 or later, Xcode 26 or later, and the Xcode command line tools. The project uses Swift Package Manager and targets iOS 15 or later. [Capacitor 8 setup](https://capacitorjs.com/docs/v8/getting-started/environment-setup)
+
+```bash
+cd frontend
+npm ci
+npm run ios:sync
+npm run ios:open
+```
+
+In Xcode, open the **App** target, select your Apple development team under **Signing & Capabilities**, and choose your iPhone as the run destination. The initial bundle identifier is `com.greeegoryy.dailyflow`. If your team requires a different identifier, update it in both the Xcode target and [the Capacitor configuration](../frontend/capacitor.config.ts). Repeat `npm run ios:sync` after changing the frontend.
+
+The iPhone build uses the DailyFlow HTTPS API. Deploy the [backend manifest](../infrastructure/kubernetes/backend.yaml) with `capacitor://localhost` in the allowed origins before testing sign-in or task changes against that environment. For a staging build, set `VITE_IOS_API_ORIGIN` to the staging HTTPS origin when running `npm run ios:sync`. The staging activation links must use that origin too.
+
+On the phone, test sign-in, relaunch the app to check session persistence, then create, edit, and delete a test task. For a new account, copy the activation link from the email and tap **Mam link aktywacyjny** (I have an activation link) in the app. A successful Xcode device run is the first milestone. TestFlight and App Store submission require their own signing and release steps.

@@ -6,6 +6,7 @@ import { apiRequest, ApiError } from './api';
 
 type RegisterProps = {
   onLoginClick: () => void;
+  onActivateClick?: () => void;
 };
 
 type RegisterResponse = {
@@ -13,7 +14,8 @@ type RegisterResponse = {
 };
 
 export default function Register({
-  onLoginClick
+  onLoginClick,
+  onActivateClick
 }: RegisterProps) {
   const [firstName, setFirstName] = useState('');
   const [email, setEmail] = useState('');
@@ -126,14 +128,16 @@ export default function Register({
                 otrzymasz wiadomość z linkiem aktywacyjnym.
               </p>
               <p>
-                Kliknij link i ustaw hasło do swojego konta.
+                {onActivateClick
+                  ? 'Skopiuj link z wiadomości i wklej go w formularzu aktywacji.'
+                  : 'Kliknij link i ustaw hasło do swojego konta.'}
               </p>
               <button
                 className="auth-submit"
                 type="button"
-                onClick={onLoginClick}
+                onClick={onActivateClick ?? onLoginClick}
               >
-                Wróć do logowania
+                {onActivateClick ? 'Otwórz formularz aktywacji' : 'Wróć do logowania'}
               </button>
             </div>
           ) : (

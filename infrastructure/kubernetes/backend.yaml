@@ -46,7 +46,7 @@ spec:
 
             # CSRF protection
             - name: ALLOWED_ORIGINS
-              value: "https://dailyflow-app.duckdns.org"
+              value: "https://dailyflow-app.duckdns.org,capacitor://localhost"
 
             # Gmail SMTP configuration
             - name: SMTP_HOST

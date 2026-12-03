@@ -967,3 +967,41 @@ main > section a:hover {
     min-height: 48px;
   }
 }
+
+@media (max-width: 760px) {
+  .dailyflow-ios #root {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .dailyflow-ios .auth-content {
+    min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+
+  .dailyflow-ios input:not([type=checkbox]),
+  .dailyflow-ios select,
+  .dailyflow-ios textarea {
+    font-size: 16px;
+  }
+
+  .dailyflow-ios .task-calendar .fc {
+    min-width: 0;
+  }
+
+  .dailyflow-ios .task-calendar .fc-toolbar-title {
+    font-size: 16px;
+  }
+
+  .dailyflow-ios .task-calendar > header {
+    flex-wrap: wrap;
+  }
+
+  .dailyflow-ios .overlay {
+    padding: max(12px, env(safe-area-inset-top)) 12px
+      max(12px, env(safe-area-inset-bottom));
+  }
+
+  .dailyflow-ios .modal {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  }
+}

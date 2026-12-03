@@ -14,7 +14,7 @@ import type {
 
 import type { EventResizeDoneArg } from '@fullcalendar/interaction';
 
-import { apiRequest, ApiError } from './api';
+import { apiRequest, ApiError, isIOS } from './api';
 import { localValue, toLocal } from './dates';
 
 type Task = {
@@ -211,7 +211,7 @@ export default function TaskCalendar({
   };
 
   return (
-    <div className="shell">
+    <div className="shell task-calendar">
       <header>
         <div>
           <span className="eyebrow">
@@ -253,7 +253,7 @@ export default function TaskCalendar({
             timeGridPlugin,
             interactionPlugin
           ]}
-          initialView="timeGridWeek"
+          initialView={isIOS ? 'timeGridDay' : 'timeGridWeek'}
           locale="pl"
           firstDay={1}
           height="auto"
@@ -265,11 +265,10 @@ export default function TaskCalendar({
           slotMinTime="06:00:00"
           slotMaxTime="23:00:00"
           slotDuration="00:30:00"
-          headerToolbar={{
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,timeGridDay'
-          }}
+          headerToolbar={isIOS
+            ? { start: 'title', center: '', end: 'prev,next today' }
+            : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay' }}
+          footerToolbar={isIOS ? { start: '', center: 'dayGridMonth,timeGridDay', end: '' } : false}
           buttonText={{
             today: 'Dzisiaj',
             month: 'Miesiąc',

@@ -7,6 +7,7 @@ import { apiRequest, ApiError } from './api';
 type LoginProps = {
   onLoginSuccess: () => void;
   onRegisterClick: () => void;
+  onActivateClick?: () => void;
 };
 
 type LoginResponse = {
@@ -15,7 +16,8 @@ type LoginResponse = {
 
 export default function Login({
   onLoginSuccess,
-  onRegisterClick
+  onRegisterClick,
+  onActivateClick
 }: LoginProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -169,6 +171,11 @@ export default function Login({
               Utwórz konto
             </button>
           </div>
+          {onActivateClick && (
+            <div className="auth-switch">
+              <button type="button" onClick={onActivateClick}>Mam link aktywacyjny</button>
+            </div>
+          )}
         </section>
 
         <div className="auth-content-footer">

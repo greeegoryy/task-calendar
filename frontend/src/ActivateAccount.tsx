@@ -1,10 +1,17 @@
 
 import { useState } from 'react';
 
-export default function ActivateAccount() {
-  const token = new URLSearchParams(
-    window.location.search
-  ).get('token');
+import { apiRequest, ApiError, iosActivationToken } from './api';
+
+type ActivateAccountProps = {
+  onBackToLogin?: () => void;
+};
+
+export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps) {
+  const [activationLink, setActivationLink] = useState('');
+  const token = onBackToLogin
+    ? iosActivationToken(activationLink)
+    : new URLSearchParams(window.location.search).get('token');
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -17,7 +24,7 @@ export default function ActivateAccount() {
     setError('');
 
     if (!token) {
-      setError('Brakuje tokenu aktywacyjnego.');
+      setError('Wklej prawidłowy link aktywacyjny z wiadomości DailyFlow.');
       return;
     }
 
@@ -34,44 +41,24 @@ export default function ActivateAccount() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/auth/activate', {
+      await apiRequest('/auth/activate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          token,
-          password
-        })
+        body: JSON.stringify({ token, password })
       });
 
-      if (!response.ok) {
-        if (response.status === 400) {
-          throw new Error(
-            'Link aktywacyjny jest nieprawidłowy lub wygasł.'
-          );
-        }
-
-        throw new Error(
-          'Nie udało się aktywować konta. Spróbuj ponownie.'
-        );
-      }
-
+      setActivationLink('');
       setSuccess(true);
       setPassword('');
       setConfirmPassword('');
 
-      // Remove the one-time token from the address bar.
-      window.history.replaceState(
-        null,
-        '',
-        window.location.pathname
-      );
+      if (!onBackToLogin) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Wystąpił nieoczekiwany błąd.'
+        err instanceof ApiError && err.status === 400
+          ? 'Link aktywacyjny jest nieprawidłowy lub wygasł.'
+          : 'Nie udało się aktywować konta. Spróbuj ponownie.'
       );
     } finally {
       setLoading(false);
@@ -93,11 +80,30 @@ export default function ActivateAccount() {
           <section>
             <h2>Konto zostało aktywowane!</h2>
             <p>Możesz teraz przejść do DailyFlow.</p>
-            <a href="/">Przejdź do kalendarza</a>
+            {onBackToLogin ? (
+              <button type="button" onClick={onBackToLogin}>Wróć do logowania</button>
+            ) : (
+              <a href="/">Przejdź do kalendarza</a>
+            )}
           </section>
         ) : (
           <form onSubmit={activate}>
-            {!token && (
+            {onBackToLogin && (
+              <label>
+                Link aktywacyjny z wiadomości e-mail
+                <input
+                  type="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  value={activationLink}
+                  onChange={event => setActivationLink(event.target.value)}
+                />
+              </label>
+            )}
+
+            {!onBackToLogin && !token && (
               <div className="error" role="alert">
                 Brakuje tokenu aktywacyjnego.
               </div>
@@ -142,12 +148,15 @@ export default function ActivateAccount() {
             <button
               className="primary"
               type="submit"
-              disabled={loading || !token}
+              disabled={loading || (!onBackToLogin && !token)}
             >
               {loading
                 ? 'Aktywowanie...'
                 : 'Aktywuj konto'}
             </button>
+            {onBackToLogin && (
+              <button type="button" onClick={onBackToLogin}>Wróć do logowania</button>
+            )}
           </form>
         )}
       </main>
