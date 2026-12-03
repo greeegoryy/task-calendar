@@ -276,7 +276,7 @@ export default function AdminPanel({
         <div>
 
           <div className="eyebrow">
-            DAILYFLOW ADMINISTRATION
+            PLANORIVA ADMINISTRATION
           </div>
 
           <h1>Panel administratora</h1>
@@ -352,7 +352,7 @@ export default function AdminPanel({
 
                     <p>
                       Zarządzaj kontami i uprawnieniami
-                      użytkowników DailyFlow.
+                      użytkowników Planoriva.
                     </p>
 
                   </div>

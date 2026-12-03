@@ -1,6 +1,6 @@
-# DailyFlow Application Manual
+# Planoriva Application Manual
 
-DailyFlow is a task calendar and an AI-assisted learning project. This manual covers local setup, account activation, the calendar, the administrator panel, and basic troubleshooting. See the [DevOps architecture](devops.md) for deployment and infrastructure details.
+Planoriva is a task calendar and an AI-assisted learning project. This manual covers local setup, account activation, the calendar, the administrator panel, and basic troubleshooting. See the [DevOps architecture](devops.md) for deployment and infrastructure details.
 
 ## 1. Run the application locally
 
@@ -34,13 +34,13 @@ Local setup uses Docker Compose. Terraform is used for the cloud backup infrastr
 The application interface is in Polish. The labels below match what you see on screen.
 
 1. Open the registration form and enter a name and a test email address such as `demo@example.com`.
-2. In Mailpit, open **DailyFlow - Activate your account** and follow the activation link. The link is single-use and expires after 24 hours.
+2. In Mailpit, open **Planoriva - Activate your account** and follow the activation link. The link is single-use and expires after 24 hours.
 3. Set a password between 12 and 128 characters, then sign in with your email address and password.
-4. Click **+ Nowe zadanie** (New task) or select a time range on the calendar. Enter a title, times, and a color, then click **Zapisz** (Save).
+4. Click or tap a day to highlight it and open the task form with that date. In Week or Day view, click a time slot to set the start time. You can also drag across a range or click **+ Nowe zadanie** (New task). Enter a title, times, and a color, then click **Zapisz** (Save).
 5. Click an existing task to edit it, mark it **Wykonane** (Done), or delete it. Drag the task to reschedule it or resize it to change its duration.
 6. Switch between **Miesiąc** (Month), **Tydzień** (Week), and **Dzień** (Day). Click **Dzisiaj** (Today) to return to the current date and **Wyloguj** (Sign out) to end your session.
 
-The calendar opens in Month view on phones and desktops. On a phone, tap a `+N` label to see the remaining tasks for a busy day.
+The calendar opens in Month view on phones and desktops. The selected day stays highlighted when you close the form. Click or tap another day to move the highlight. On a phone, tap a `+N` label to see the remaining tasks for a busy day.
 
 To remove your own account, open **Konto** (Account), choose **Usuń konto** (Delete account), and confirm with your current password. This removes your account and its tasks from the active database and signs you out on all devices. Existing backup copies age out under the configured retention policy.
 
@@ -102,7 +102,7 @@ npm run ios:open
 
 In Xcode, open the **App** target, select your Apple development team under **Signing & Capabilities**, and choose your iPhone as the run destination. The initial bundle identifier is `com.greeegoryy.dailyflow`. If your team requires a different identifier, update it in both the Xcode target and [the Capacitor configuration](../frontend/capacitor.config.ts). Repeat `npm run ios:sync` after changing the frontend.
 
-The iPhone build uses the DailyFlow HTTPS API. Deploy the [backend manifest](../infrastructure/kubernetes/backend.yaml) with `capacitor://localhost` in the allowed origins before testing sign-in or task changes against that environment. For a staging build, set `VITE_IOS_API_ORIGIN` to the staging HTTPS origin when running `npm run ios:sync`. The staging activation links must use that origin too.
+The iPhone build uses the Planoriva HTTPS API. Deploy the [backend manifest](../infrastructure/kubernetes/backend.yaml) with `capacitor://localhost` in the allowed origins before testing sign-in or task changes against that environment. For a staging build, set `VITE_IOS_API_ORIGIN` to the staging HTTPS origin when running `npm run ios:sync`. The staging activation links must use that origin too.
 
 On the phone, test sign-in, relaunch the app to check session persistence, then create, edit, and delete a test task. For a new account, copy the activation link from the email and tap **Mam link aktywacyjny** (I have an activation link) in the app. A successful Xcode device run is the first milestone. TestFlight and App Store submission require their own signing and release steps.
 

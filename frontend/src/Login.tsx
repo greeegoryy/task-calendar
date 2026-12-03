@@ -61,7 +61,7 @@ export default function Login({
       <aside className="auth-hero">
         <div className="auth-brand">
           <span className="auth-brand-icon">✓</span>
-          <span>DailyFlow</span>
+          <span>Planoriva</span>
         </div>
 
         <div className="auth-hero-content">
@@ -115,12 +115,12 @@ export default function Login({
       </aside>
 
       <main className="auth-content">
-        <div className="auth-mobile-brand">DailyFlow</div>
+        <div className="auth-mobile-brand">Planoriva</div>
 
         <section className="auth-card">
           <div className="auth-card-header">
             <span className="auth-card-eyebrow">WELCOME BACK</span>
-            <h2>Zaloguj się do DailyFlow</h2>
+            <h2>Zaloguj się do Planoriva</h2>
             <p>
               Witaj ponownie! Zaloguj się na swoje konto,
               aby kontynuować.
@@ -179,7 +179,7 @@ export default function Login({
         </section>
 
         <div className="auth-content-footer">
-          © DailyFlow · Make every day count.
+          © Planoriva · Make every day count.
         </div>
       </main>
     </div>

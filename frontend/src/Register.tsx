@@ -62,7 +62,7 @@ export default function Register({
       <aside className="auth-hero">
         <div className="auth-brand">
           <span className="auth-brand-icon">✓</span>
-          <span>DailyFlow</span>
+          <span>Planoriva</span>
         </div>
 
         <div className="auth-hero-content">
@@ -77,7 +77,7 @@ export default function Register({
           </h1>
 
           <p>
-            Dołącz do DailyFlow i zacznij organizować
+            Dołącz do Planoriva i zacznij organizować
             swoje zadania w jednym miejscu.
           </p>
 
@@ -116,7 +116,7 @@ export default function Register({
       </aside>
 
       <main className="auth-content">
-        <div className="auth-mobile-brand">DailyFlow</div>
+        <div className="auth-mobile-brand">Planoriva</div>
 
         <section className="auth-card">
           {success ? (
@@ -146,7 +146,7 @@ export default function Register({
                 <span className="auth-card-eyebrow">
                   GET STARTED
                 </span>
-                <h2>Utwórz konto DailyFlow</h2>
+                <h2>Utwórz konto Planoriva</h2>
                 <p>
                   Zacznij planować swój dzień.
                   To zajmie tylko chwilę.
@@ -217,7 +217,7 @@ export default function Register({
         </section>
 
         <div className="auth-content-footer">
-          © DailyFlow · Make every day count.
+          © Planoriva · Make every day count.
         </div>
       </main>
     </div>

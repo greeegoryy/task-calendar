@@ -100,7 +100,7 @@ main {
 
 .fc {
   --fc-border-color: #e8edf5;
-  --fc-today-bg-color: #eef2ff;
+  --fc-today-bg-color: transparent;
   --fc-button-bg-color: #fff;
   --fc-button-border-color: #dbe1eb;
   --fc-button-text-color: #334155;
@@ -108,6 +108,17 @@ main {
   --fc-button-hover-border-color: #cbd5e1;
   --fc-button-active-bg-color: #4f46e5;
   --fc-button-active-border-color: #4f46e5;
+}
+
+.fc .calendar-picked-day {
+  --fc-today-bg-color: #e0e7ff;
+  background-color: var(--fc-today-bg-color);
+  box-shadow: inset 0 0 0 2px #6366f1;
+}
+
+.fc .calendar-picked-day .fc-daygrid-day-number {
+  color: #3730a3;
+  font-weight: 700;
 }
 
 .fc .fc-toolbar-title {

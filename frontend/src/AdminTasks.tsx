@@ -488,7 +488,7 @@ export default function AdminTasks({
 
           <p>
             Przeglądaj i zarządzaj zadaniami wszystkich
-            użytkowników DailyFlow.
+            użytkowników Planoriva.
           </p>
         </div>
 

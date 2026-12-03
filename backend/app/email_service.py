@@ -33,17 +33,17 @@ def send_activation_email(
     message = EmailMessage()
     message["From"] = SMTP_FROM_EMAIL
     message["To"] = recipient_email
-    message["Subject"] = "DailyFlow - Activate your account"
+    message["Subject"] = "Planoriva - Activate your account"
 
     message.set_content(
         "Hello!\n\n"
-        "Welcome to DailyFlow.\n\n"
+        "Welcome to Planoriva.\n\n"
         "To activate your account, open the following link:\n\n"
         f"{activation_link}\n\n"
         "This link expires in 24 hours.\n\n"
-        "If you did not register for DailyFlow, "
+        "If you did not register for Planoriva, "
         "you can ignore this message.\n\n"
-        "DailyFlow Team"
+        "Planoriva Team"
     )
 
     with smtplib.SMTP(

@@ -1,4 +1,4 @@
-name: DailyFlow iOS Build
+name: Planoriva iOS Build
 
 on:
   workflow_dispatch:
@@ -42,5 +42,5 @@ jobs:
             -scheme App \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath "$RUNNER_TEMP/DailyFlow-iOS" \
+            -derivedDataPath "$RUNNER_TEMP/Planoriva-iOS" \
             CODE_SIGNING_ALLOWED=NO build

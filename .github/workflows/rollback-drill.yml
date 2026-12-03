@@ -1,4 +1,4 @@
-name: DailyFlow rollback drill
+name: Planoriva rollback drill
 
 on:
   workflow_dispatch:
@@ -87,7 +87,7 @@ jobs:
           bash scripts/smoke-test.sh "$url"
           elapsed=$((SECONDS - rollback_started))
           {
-            echo '## DailyFlow rollback drill'
+            echo '## Planoriva rollback drill'
             echo
             printf -- '- Baseline smoke test passed for `%s`.\n' "$GOOD_IMAGE"
             echo "- Bad release completed rollout and failed the smoke test with HTTP 503."

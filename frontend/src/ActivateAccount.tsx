@@ -24,7 +24,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
     setError('');
 
     if (!token) {
-      setError('Wklej prawidłowy link aktywacyjny z wiadomości DailyFlow.');
+      setError('Wklej prawidłowy link aktywacyjny z wiadomości Planoriva.');
       return;
     }
 
@@ -69,7 +69,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
     <div className="shell">
       <header>
         <div>
-          <span className="eyebrow">DAILYFLOW</span>
+          <span className="eyebrow">PLANORIVA</span>
           <h1>Aktywacja konta</h1>
           <p>Ustaw hasło, aby aktywować swoje konto.</p>
         </div>
@@ -79,7 +79,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
         {success ? (
           <section>
             <h2>Konto zostało aktywowane!</h2>
-            <p>Możesz teraz przejść do DailyFlow.</p>
+            <p>Możesz teraz przejść do Planoriva.</p>
             {onBackToLogin ? (
               <button type="button" onClick={onBackToLogin}>Wróć do logowania</button>
             ) : (
