@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import AccountSettings from './AccountSettings';
 import ActivateAccount from './ActivateAccount';
 import AdminPanel from './AdminPanel';
 import Login from './Login';
@@ -18,7 +19,7 @@ type User = {
 };
 
 type AuthScreen = 'login' | 'register' | 'activate';
-type AppScreen = 'calendar' | 'admin';
+type AppScreen = 'calendar' | 'admin' | 'account';
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -28,6 +29,7 @@ export default function App() {
   const [appScreen, setAppScreen] =
     useState<AppScreen>('calendar');
   const [error, setError] = useState('');
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   const path = window.location.pathname;
 
@@ -46,7 +48,7 @@ export default function App() {
       setError('');
 
       if (!currentUser.is_admin) {
-        setAppScreen('calendar');
+        setAppScreen(screen => screen === 'admin' ? 'calendar' : screen);
       }
     } catch (err) {
       setUser(null);
@@ -70,6 +72,7 @@ export default function App() {
   }, [checkSession, path]);
 
   const handleLoginSuccess = async () => {
+    setAccountDeleted(false);
     setCheckingSession(true);
     setAppScreen('calendar');
     await checkSession();
@@ -121,6 +124,11 @@ export default function App() {
 
     return (
       <>
+        {accountDeleted && (
+          <div className="shell">
+            <div className="admin-success" role="status">Twoje konto zostało usunięte.</div>
+          </div>
+        )}
         {error && (
           <div className="error" role="alert">
             {error}
@@ -150,7 +158,7 @@ export default function App() {
   }
 
   return (
-    <div className={appScreen === 'admin' && user.is_admin ? undefined : 'calendar-session'}>
+    <div className={appScreen === 'calendar' ? 'calendar-session' : undefined}>
       <div
         className="shell session-toolbar"
         style={{
@@ -194,9 +202,14 @@ export default function App() {
             gap: 12
           }}
         >
-          <span>
-            Zalogowano jako: {user.first_name}
-          </span>
+          <button
+            className="session-account"
+            type="button"
+            onClick={() => setAppScreen('account')}
+            disabled={appScreen === 'account'}
+          >
+            Konto: {user.first_name}
+          </button>
 
           <button
             type="button"
@@ -215,7 +228,18 @@ export default function App() {
         </div>
       )}
 
-      {appScreen === 'admin' && user.is_admin ? (
+      {appScreen === 'account' ? (
+        <AccountSettings
+          email={user.email}
+          isAdmin={user.is_admin}
+          onAccountDeleted={() => {
+            handleSessionExpired();
+            setError('');
+            setAccountDeleted(true);
+          }}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : appScreen === 'admin' && user.is_admin ? (
         <AdminPanel
           currentUserId={user.id}
           onSessionExpired={handleSessionExpired}

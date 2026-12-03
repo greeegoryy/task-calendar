@@ -42,6 +42,8 @@ The application interface is in Polish. The labels below match what you see on s
 
 The calendar opens in Month view on phones and desktops. On a phone, tap a `+N` label to see the remaining tasks for a busy day.
 
+To remove your own account, open **Konto** (Account), choose **Usuń konto** (Delete account), and confirm with your current password. This removes your account and its tasks from the active database and signs you out on all devices. Existing backup copies age out under the configured retention policy.
+
 If you reuse an email address, check whether the account already exists. For a new demo, use another address under `example.com`. Mailpit captures the message locally.
 
 ## 3. Set up a local administrator
@@ -103,3 +105,12 @@ In Xcode, open the **App** target, select your Apple development team under **Si
 The iPhone build uses the DailyFlow HTTPS API. Deploy the [backend manifest](../infrastructure/kubernetes/backend.yaml) with `capacitor://localhost` in the allowed origins before testing sign-in or task changes against that environment. For a staging build, set `VITE_IOS_API_ORIGIN` to the staging HTTPS origin when running `npm run ios:sync`. The staging activation links must use that origin too.
 
 On the phone, test sign-in, relaunch the app to check session persistence, then create, edit, and delete a test task. For a new account, copy the activation link from the email and tap **Mam link aktywacyjny** (I have an activation link) in the app. A successful Xcode device run is the first milestone. TestFlight and App Store submission require their own signing and release steps.
+
+
+### Prepare a TestFlight build
+
+The [iOS build workflow](../.github/workflows/ios-build.yml) checks compilation on a GitHub-hosted Mac without signing credentials. Run it from Actions once the workflow is on the default branch. The workflow also runs on pushes to `ios-build-check`. TestFlight distribution requires a signed build from an Apple Developer team.
+
+After the backend version that supports account deletion is deployed, test registration, sign-in, task changes, and account deletion on an iPhone using a disposable account. In Xcode, use a unique bundle identifier registered to your Apple Developer team. Set the version and build number, select an iOS device build destination, choose **Product → Archive**, then **Distribute App → App Store Connect**. Select the uploaded build for testing in App Store Connect. [Apple build upload guide](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds)
+
+For App Review, prepare current iPhone screenshots, an active demo account, a public privacy policy, and the App Privacy disclosures. Explain in the review notes how to reach **Konto → Usuń konto** and ask reviewers to use a separate disposable account to test deletion. [App Review preparation](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/)

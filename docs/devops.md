@@ -56,7 +56,7 @@ The [Kubernetes CronJob](../infrastructure/backup/cronjob.yaml) runs separately 
 
 ### Release identifiers
 
-The image tag identifies the Git commit used to build the image. The Alembic revision identifies the schema installed in the database. The repository currently has six migrations ending at `4582f8f7e37e`. The GKE migration Job has a 300-second deadline, no automatic retries, and a 24-hour TTL after completion. [Migration revisions](../backend/migrations/versions) · [Job manifest](../infrastructure/kubernetes/alembic-migration-job.yaml)
+The image tag identifies the Git commit used to build the image. The Alembic revision identifies the schema installed in the database. The repository currently has seven migrations ending at `eda913f42529`. The GKE migration Job has a 300-second deadline, no automatic retries, and a 24-hour TTL after completion. [Migration revisions](../backend/migrations/versions) · [Job manifest](../infrastructure/kubernetes/alembic-migration-job.yaml)
 
 The `alembic-initial-stamp` manifest records the one-time bootstrap of an existing database. Alembic `stamp` records a revision without executing schema changes, so the existing schema must already match that revision. An empty database uses `upgrade head`. [Historical bootstrap Job](../infrastructure/kubernetes/alembic-stamp-job.yaml)
 

@@ -763,3 +763,91 @@ def test_admin_tasks_invalid_filters(
     )
 
     assert response.status_code == 422
+
+
+def test_self_service_account_deletion(
+    admin_accounts, admin_client, regular_client, regular_user_task, task_payload, test_db_engine
+):
+    from uuid import UUID
+
+    from sqlalchemy import func, select
+
+    from app.models.activation_token import ActivationToken
+    from app.models.audit_log import AuditLog
+    from app.models.task import Task
+    from app.models.user import User
+    from app.models.user_session import UserSession
+    from app.security import hash_password
+    from app.session_security import hash_session_token
+
+    user_id = admin_accounts["user"]["id"]
+    task_id = UUID(regular_user_task["id"])
+    other_task = admin_client.post("/api/tasks", json=task_payload)
+    assert other_task.status_code == 201
+    other_task_id = UUID(other_task.json()["id"])
+    admin_edit = admin_client.put(
+        f"/api/admin/tasks/{task_id}", json={**task_payload, "title": "Changed by administrator"}
+    )
+    assert admin_edit.status_code == 200
+
+    password = "test-account-password"
+    extra_session_token = uuid4().hex
+    with Session(test_db_engine) as db:
+        user = db.get(User, user_id)
+        user.email = f"user-{user_id}@example.com"
+        user.password_hash = hash_password(password)
+        admin = db.get(User, admin_accounts["admin"]["id"])
+        admin.email = f"admin-{admin.id}@example.com"
+        activation = ActivationToken(
+            user_id=user_id,
+            token_hash=uuid4().hex,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        )
+        other_session = UserSession(
+            user_id=user_id,
+            token_hash=hash_session_token(extra_session_token),
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        )
+        db.add_all([activation, other_session])
+        db.commit()
+
+    unauthenticated = TestClient(regular_client.app)
+    assert unauthenticated.request(
+        "DELETE", "/api/auth/me", json={"password": password},
+        headers={"Origin": "http://localhost:3000"},
+    ).status_code == 401
+    assert regular_client.request(
+        "DELETE", "/api/auth/me", json={"password": password},
+        headers={"Origin": "https://unrelated.invalid"},
+    ).status_code == 403
+    assert regular_client.request(
+        "DELETE", "/api/auth/me", json={"password": "wrong-password"}
+    ).status_code == 403
+    assert regular_client.get("/api/auth/me").status_code == 200
+
+    response = regular_client.request(
+        "DELETE", "/api/auth/me", json={"password": password}
+    )
+    assert response.status_code == 204, response.text
+    assert response.content == b""
+    assert "Max-Age=0" in response.headers["set-cookie"]
+    assert regular_client.get("/api/auth/me").status_code == 401
+    assert regular_client.get(
+        "/api/auth/me", headers={"Cookie": f"dailyflow_session={extra_session_token}"}
+    ).status_code == 401
+    assert admin_client.get("/api/auth/me").status_code == 200
+
+    with Session(test_db_engine) as db:
+        assert db.get(User, user_id) is None
+        assert db.get(Task, task_id) is None
+        assert db.get(Task, other_task_id) is not None
+        for model in (ActivationToken, UserSession, AuditLog):
+            assert db.scalar(
+                select(func.count()).select_from(model).where(model.user_id == user_id)
+            ) == 0
+        assert db.scalar(
+            select(func.count()).select_from(AuditLog).where(AuditLog.resource_id == task_id)
+        ) == 0
+        assert db.scalar(
+            select(func.count()).select_from(AuditLog).where(AuditLog.resource_id == other_task_id)
+        ) > 0
