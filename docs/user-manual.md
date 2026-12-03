@@ -40,7 +40,7 @@ The application interface is in Polish. The labels below match what you see on s
 5. Click an existing task to edit it, mark it **Wykonane** (Done), or delete it. Drag the task to reschedule it or resize it to change its duration.
 6. Switch between **Miesiąc** (Month), **Tydzień** (Week), and **Dzień** (Day). Click **Dzisiaj** (Today) to return to the current date and **Wyloguj** (Sign out) to end your session.
 
-On a phone, the calendar opens in Month view. Tap a `+N` label to see the remaining tasks for a busy day.
+The calendar opens in Month view on phones and desktops. On a phone, tap a `+N` label to see the remaining tasks for a busy day.
 
 If you reuse an email address, check whether the account already exists. For a new demo, use another address under `example.com`. Mailpit captures the message locally.
 

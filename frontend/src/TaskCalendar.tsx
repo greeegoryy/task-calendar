@@ -69,7 +69,7 @@ export default function TaskCalendar({
   const [compact, setCompact] = useState(
     () => isIOS || window.matchMedia(compactViewport).matches
   );
-  const [monthView, setMonthView] = useState(compact);
+  const [monthView, setMonthView] = useState(true);
   const fitMonth = compact && monthView;
 
   useEffect(() => {
@@ -271,7 +271,7 @@ export default function TaskCalendar({
             timeGridPlugin,
             interactionPlugin
           ]}
-          initialView={compact ? 'dayGridMonth' : 'timeGridWeek'}
+          initialView="dayGridMonth"
           datesSet={({ view }) => setMonthView(view.type === 'dayGridMonth')}
           locale={plLocale}
           firstDay={1}
