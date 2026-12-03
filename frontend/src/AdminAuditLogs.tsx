@@ -57,6 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   TASK_DELETED: 'Usunięcie zadania',
   ADMIN_TASK_UPDATED: 'Edycja zadania przez admina',
   ADMIN_TASK_DELETED: 'Usunięcie zadania przez admina',
+  ADMIN_USER_DELETED: 'Usunięcie konta przez admina',
   ADMIN_ROLE_GRANTED: 'Nadanie uprawnień administratora',
   ADMIN_ROLE_REVOKED: 'Odebranie uprawnień administratora'
 };

@@ -240,6 +240,44 @@ export default function AdminPanel({
 
   };
 
+  const removeUser = async (target: AdminUser) => {
+    if (savingId !== null || accessRevoked || target.is_admin) {
+      return;
+    }
+
+    if (!window.confirm(`Trwale usunąć konto ${target.email} i wszystkie jego zadania?`)) {
+      return;
+    }
+
+    setSavingId(target.id);
+    setError('');
+    setSuccess('');
+
+    try {
+      await apiRequest<void>(`/admin/users/${target.id}`, { method: 'DELETE' });
+      setUsers(previous => previous.filter(user => user.id !== target.id));
+      setSuccess(`Usunięto konto ${target.email}.`);
+    } catch (err) {
+      const status = err instanceof ApiError ? err.status : undefined;
+      if (status === 401) {
+        onSessionExpired();
+      } else if (status === 403) {
+        setAccessRevoked(true);
+        setError('Nie masz uprawnień administratora.');
+      } else if (status === 409) {
+        setError('Przed usunięciem konta odbierz mu uprawnienia administratora.');
+        await loadUsers();
+      } else if (status === 404) {
+        setUsers(previous => previous.filter(user => user.id !== target.id));
+        setError('Wybrane konto już nie istnieje.');
+      } else {
+        setError('Nie udało się usunąć konta.');
+      }
+    } finally {
+      setSavingId(null);
+    }
+  };
+
 
   // =========================
   // CHANGE TAB
@@ -546,32 +584,27 @@ export default function AdminPanel({
 
                             <td>
 
-                              <button
-                                type="button"
-                                className={
-                                  user.is_admin
-                                    ? 'danger'
-                                    : 'primary'
-                                }
-                                disabled={
-                                  savingId !== null ||
-                                  (
-                                    !user.is_active &&
-                                    !user.is_admin
-                                  )
-                                }
-                                onClick={() =>
-                                  void changeRole(user)
-                                }
-                              >
-                                {
-                                  savingId === user.id
-                                    ? 'Zapisywanie...'
-                                    : user.is_admin
-                                      ? 'Odbierz admina'
-                                      : 'Nadaj admina'
-                                }
-                              </button>
+                              <div className="admin-table-actions" aria-busy={savingId === user.id}>
+                                <button
+                                  type="button"
+                                  className={user.is_admin ? 'danger' : 'primary'}
+                                  disabled={savingId !== null || (!user.is_active && !user.is_admin)}
+                                  onClick={() => void changeRole(user)}
+                                >
+                                  {user.is_admin ? 'Odbierz admina' : 'Nadaj admina'}
+                                </button>
+
+                                {!user.is_admin && (
+                                  <button
+                                    type="button"
+                                    className="danger"
+                                    disabled={savingId !== null}
+                                    onClick={() => void removeUser(user)}
+                                  >
+                                    Usuń konto
+                                  </button>
+                                )}
+                              </div>
 
                             </td>
 

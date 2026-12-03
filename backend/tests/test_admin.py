@@ -858,3 +858,68 @@ def test_self_service_account_deletion(
         assert db.scalar(
             select(func.count()).select_from(AuditLog).where(AuditLog.resource_id == other_task_id)
         ) > 0
+
+
+@pytest.mark.parametrize("target_active", [True, False])
+def test_admin_can_delete_account_after_revoking_admin_role(
+    target_active, admin_accounts, admin_client, regular_client, regular_user_task, test_db_engine
+):
+    from uuid import UUID
+
+    from sqlalchemy import select
+
+    from app.models.activation_token import ActivationToken
+    from app.models.audit_log import AuditLog
+    from app.models.task import Task
+    from app.models.user import User
+
+    actor_id = admin_accounts["admin"]["id"]
+    target_id = admin_accounts["user"]["id"]
+    task_id = UUID(regular_user_task["id"])
+    url = f"/api/admin/users/{target_id}"
+
+    with Session(test_db_engine) as db:
+        target = db.get(User, target_id)
+        target.email = f"user-{target_id}@example.com"
+        token = ActivationToken(
+            user_id=target_id,
+            token_hash=uuid4().hex,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+        )
+        db.add(token)
+        db.commit()
+        token_id = token.id
+
+    assert regular_client.delete(url).status_code == 403
+    assert admin_client.delete(
+        url, headers={"Origin": "https://unrelated.invalid"}
+    ).status_code == 403
+    assert admin_client.delete(f"/api/admin/users/{actor_id}").status_code == 409
+
+    promoted = admin_client.patch(f"{url}/role", json={"is_admin": True})
+    assert promoted.status_code == 200
+    assert admin_client.delete(url).status_code == 409
+    assert regular_client.get("/api/auth/me").status_code == 200
+
+    revoked = admin_client.patch(f"{url}/role", json={"is_admin": False})
+    assert revoked.status_code == 200
+    if not target_active:
+        with Session(test_db_engine) as db:
+            db.get(User, target_id).is_active = False
+            db.commit()
+
+    deleted = admin_client.delete(url)
+    assert deleted.status_code == 204, deleted.text
+    assert deleted.content == b""
+    assert admin_client.delete(url).status_code == 404
+    assert regular_client.get("/api/auth/me").status_code == 401
+
+    with Session(test_db_engine) as db:
+        assert db.get(User, actor_id).is_admin
+        assert db.get(User, target_id) is None
+        assert db.get(Task, task_id) is None
+        assert db.get(ActivationToken, token_id) is None
+        audit = db.scalars(select(AuditLog).where(AuditLog.resource_id == target_id)).one()
+        assert audit.user_id == actor_id
+        assert audit.action == "ADMIN_USER_DELETED"
+        assert audit.details == {"result": "success"}

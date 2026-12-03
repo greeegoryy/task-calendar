@@ -58,7 +58,7 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U calendar -d calendar \
 
 Sign out and sign back in to refresh the account details. Open **Panel administratora** (Administrator panel).
 
-- **Użytkownicy** (Users) lists accounts, their status, and their roles. Activate a second user to demonstrate granting and revoking the administrator role. The panel prevents revoking the role from the last active administrator.
+- **Użytkownicy** (Users) lists accounts, their status, and their roles. Use **Usuń konto** (Delete account) in the account's row to delete it and its tasks. The action appears once the account has no administrator role. To remove an administrator account, use **Odbierz admina** (Revoke admin) first. The panel protects the last active administrator.
 - **Zadania** (Tasks) lets you filter, edit, and delete tasks across accounts. Create a task in a second account to demonstrate the difference between its owner's calendar and the administrator view.
 - **Historia aktywności** (Activity history) shows audit events such as sign-ins, task changes, and role changes made through the API. Setting the first administrator directly in the database bypasses the application audit trail. Use a change made through the panel to demonstrate an audit event.
 

@@ -12,10 +12,11 @@ from fastapi import (
     HTTPException,
     Response,
 )
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.account_deletion import remove_account_data
 from app.admin_auth import has_other_active_admin, lock_admin_roles
 from app.activation import (
     generate_activation_token,
@@ -316,25 +317,7 @@ def delete_account(
             status_code=409, detail="Cannot remove the last active administrator."
         )
 
-    user_id, email = user.id, user.email
-    db.execute(delete(AuditLog).where(AuditLog.user_id == user_id))
-
-    # Foreign keys remove tasks, sessions and activation tokens in this transaction.
-    db.delete(user)
-    db.flush()
-
-    # Admin events can contain the deleted user's details even if someone else acted.
-    db.execute(
-        delete(AuditLog).where(
-            or_(
-                and_(AuditLog.resource_type == "user", AuditLog.resource_id == user_id),
-                AuditLog.details["task_owner_id"].as_string() == str(user_id),
-                AuditLog.details["task_owner_email"].as_string() == email,
-                AuditLog.details["target_email"].as_string() == email,
-            )
-        )
-    )
-
+    remove_account_data(db, user)
     db.commit()
     clear_session_cookie(response)
 

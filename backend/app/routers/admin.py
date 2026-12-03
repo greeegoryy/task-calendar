@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select, or_
 from sqlalchemy.orm import Session
 
+from app.account_deletion import remove_account_data
 from app.admin_auth import get_current_admin, has_other_active_admin, lock_admin_roles
 from app.database import get_db
 from app.models.audit_log import AuditLog
@@ -283,6 +284,38 @@ def update_user_role(
     except Exception:
         db.rollback()
         raise
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_user(
+    user_id: UUID,
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    lock_admin_roles(db)
+    actor = lock_admin(db, current_admin)
+    target_user = db.get(User, user_id, with_for_update=True, populate_existing=True)
+
+    if target_user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    if target_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Revoke administrator privileges before deleting this account.",
+        )
+
+    remove_account_data(db, target_user)
+    db.add(
+        AuditLog(
+            user_id=actor.id,
+            action="ADMIN_USER_DELETED",
+            resource_type="user",
+            resource_id=user_id,
+            details={"result": "success"},
+        )
+    )
+    db.commit()
 
 
 # =========================
