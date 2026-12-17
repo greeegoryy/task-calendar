@@ -52,3 +52,14 @@ class User(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
+
+    reset_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    reset_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthLimit(Base):
+    __tablename__ = "auth_limits"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int]

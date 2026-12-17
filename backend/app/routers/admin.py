@@ -13,6 +13,7 @@ from app.models.audit_log import AuditLog
 from app.models.task import Task
 from app.models.user import User
 from app.schemas.task import TaskInput
+from app.scheduling import schedule_reminder
 
 
 router = APIRouter(
@@ -451,6 +452,8 @@ def admin_update_task(
                 setattr(task, key, value)
                 changed_fields.append(key)
 
+        if {"start", "completed"}.intersection(changed_fields):
+            schedule_reminder(task, task.reminder_language or "en")
         if changed_fields:
             db.add(
                 AuditLog(

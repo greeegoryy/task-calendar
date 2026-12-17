@@ -57,3 +57,8 @@ class Task(Base):
         default=False,
         nullable=False
     )
+
+    series_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True))
+    reminder_minutes: Mapped[int | None]
+    remind_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    reminder_language: Mapped[str | None] = mapped_column(String(2))

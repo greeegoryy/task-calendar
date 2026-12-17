@@ -7,12 +7,14 @@ import { apiRequest, ApiError } from './api';
 type LoginProps = {
   onLoginSuccess: () => void;
   onRegisterClick: () => void;
+  onRecover: () => void;
   onActivateClick?: () => void;
 };
 
 export default function Login({
   onLoginSuccess,
   onRegisterClick,
+  onRecover,
   onActivateClick
 }: LoginProps) {
   const [email, setEmail] = useState('');
@@ -37,7 +39,9 @@ export default function Login({
       onLoginSuccess();
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 401) {
+        if (err.status === 429) {
+          setError(t("Too many attempts. Try again in 15 minutes."));
+        } else if (err.status === 401) {
           setError(t("Incorrect email or password."));
         } else if (err.status === 403) {
           setError(t("The request was rejected."));
@@ -96,6 +100,10 @@ export default function Login({
           {loading ? t("Signing in…") : t("Sign in")}
         </button>
       </form>
+      <div className="auth-switch recovery-link">
+        <button type="button" onClick={onRecover}>{t("Forgot your password or need an activation link?")}</button>
+      </div>
+      <a className="demo-link" href="/demo">{t("Try the demo without an account")}</a>
 
       <div className="auth-switch">
         {t("New to Planoriva?")}

@@ -1,3 +1,4 @@
+import ThemeButton from './ThemeButton';
 import { t } from './language';
 import type { ReactNode } from 'react';
 
@@ -21,6 +22,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="auth-content">
+        <ThemeButton />
         <div className="auth-mobile-brand">Planoriva</div>
         <section className="auth-card">{children}</section>
       </main>

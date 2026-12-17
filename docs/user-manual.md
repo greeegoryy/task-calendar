@@ -8,7 +8,9 @@ Follow the [quick start](../README.md#run-locally) to build the stack. Mailpit c
 
 ## 2. Register and use the calendar
 
-The interface and activation email use Polish for connections from Poland and English elsewhere. The local stack uses the region in your browser locale. [How language selection works](devops.md#language-selection-and-gke-setup)
+Try [the interactive demo](https://dailyflow-app.duckdns.org/demo) without registering. Demo tasks exist only in the open page. Refresh or exit to start over. The moon and sun buttons switch themes. Your browser remembers the choice when storage is available.
+
+The interface and emails use Polish for connections from Poland and English elsewhere. The local stack uses the region in your browser locale. [How language selection works](devops.md#language-selection-and-gke-setup)
 
 1. Open the registration form and enter a name and a test email address such as `demo@example.com`.
 2. In Mailpit, open **Planoriva – aktywuj konto** or **Planoriva - Activate your account** and follow the activation link. The link is single-use and expires after 24 hours.
@@ -17,11 +19,17 @@ The interface and activation email use Polish for connections from Poland and En
 5. Click an existing task to edit it, mark it **Wykonane** (Done), or delete it. Drag the task to reschedule it or resize it to change its duration.
 6. Switch between **Miesiąc** (Month), **Tydzień** (Week), and **Dzień** (Day). Click **Dzisiaj** (Today) to return to the current date and **Wyloguj** (Sign out) to end your session.
 
+Choose **Mój dzień** (My day) to review today's tasks in local time, including those that cross midnight. Tick a checkbox to complete a task or select its title to edit it.
+
+When adding a task, choose **Powtarzaj** (Repeat) and select daily, weekly or monthly. The total includes the first occurrence and ranges from 2 to 52. The browser's time zone determines the start time. A monthly task on the 31st moves to the last day of a shorter month and returns to the 31st when possible. Edit one occurrence at a time. **Usuń to i kolejne** (Delete this and following) also removes later occurrences of that series.
+
+Signed-in users can choose an email reminder 5, 15, 30 or 60 minutes or one day before the task. If the reminder time has already passed, the worker sends it on the next check while the task is still upcoming. Completing or deleting the task cancels a pending reminder. Demo mode sends no emails.
+
 The calendar opens in Month view on phones and desktops. The selected day stays highlighted when you close the form. Click or tap another day to move the highlight. On a phone, tap a `+N` label to see the remaining tasks for a busy day.
 
 To remove your own account, open **Ustawienia konta** (Account settings) next to **Wyloguj** (Sign out). Choose **Usuń konto** (Delete account) and confirm with your current password. This removes your account and its tasks from the active database and signs you out on all devices. Existing backup copies age out under the configured retention policy. The last active administrator must grant administrator access to another active user before deleting their account.
 
-If you reuse an email address, check whether the account already exists. For a new demo, use another address under `example.com`. Mailpit captures the message locally.
+Use the recovery link on the sign-in form to request a new activation link or reset a forgotten password. A reset link expires after 30 minutes. Only the newest reset link works. Saving a new password signs you out on all devices. The form shows the same confirmation for unknown addresses. Local messages go to Mailpit.
 
 ## 3. Set up a local administrator
 

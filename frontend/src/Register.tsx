@@ -6,11 +6,13 @@ import { apiRequest, ApiError } from './api';
 
 type RegisterProps = {
   onLoginClick: () => void;
+  onRecover: () => void;
   onActivateClick?: () => void;
 };
 
 export default function Register({
   onLoginClick,
+  onRecover,
   onActivateClick
 }: RegisterProps) {
   const [firstName, setFirstName] = useState('');
@@ -38,7 +40,9 @@ export default function Register({
       setSuccess(true);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 403) {
+        if (err.status === 429) {
+          setError(t("Too many attempts. Try again in 15 minutes."));
+        } else if (err.status === 403) {
           setError(t("The request was rejected."));
         } else if (err.status === 422) {
           setError(t("Check the information you entered."));
@@ -74,6 +78,9 @@ export default function Register({
           >
             {onActivateClick ? t("Open activation form") : t("Back to sign in")}
           </button>
+          <div className="auth-switch">
+            <button type="button" onClick={onRecover}>{t("Resend activation link")}</button>
+          </div>
         </div>
       ) : (
         <>

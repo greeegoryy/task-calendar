@@ -48,5 +48,10 @@ jq -e --arg bucket "$BACKUP_BUCKET" --arg object "$object" --arg size "$size" \
   '.bucket == $bucket and .name == $object and .size == $size' \
   "$work_dir/upload.json" >/dev/null
 
+# Compare the actual stored object with the restored bytes without granting bucket read access.
+checksum=$(openssl dgst -md5 -binary "$archive" | base64)
+jq -e --arg checksum "$checksum" '.md5Hash == $checksum' "$work_dir/upload.json" >/dev/null
+env -i PATH="$PATH" restore-check "$archive"
+
 jq -nc --arg object "gs://$BACKUP_BUCKET/$object" --argjson bytes "$size" \
   '{severity:"INFO", event:"dailyflow_postgres_backup_success", object:$object, bytes:$bytes}'

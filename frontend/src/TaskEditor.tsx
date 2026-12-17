@@ -9,6 +9,11 @@ export type TaskInput = {
   end: string;
   color: string;
   completed: boolean;
+  reminder_minutes?: number | null;
+  repeat?: 'daily' | 'weekly' | 'monthly';
+  occurrences?: number;
+  time_zone?: string;
+  series_id?: string | null;
 };
 
 export type Task = TaskInput & { id: string };
@@ -20,6 +25,8 @@ type Props = {
   onSave: (input: TaskInput) => void;
   onClose: () => void;
   onDelete?: () => void;
+  mode?: 'personal' | 'demo';
+  onDeleteFollowing?: () => void;
   children?: ReactNode;
 };
 
@@ -28,7 +35,7 @@ function timestamp(local: string, original: string) {
   return local === localValue(original) ? original : new Date(local).toISOString();
 }
 
-export default function TaskEditor({ task, saving, error, onSave, onClose, onDelete, children }: Props) {
+export default function TaskEditor({ task, saving, error, onSave, onClose, onDelete, mode, onDeleteFollowing, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
@@ -36,6 +43,9 @@ export default function TaskEditor({ task, saving, error, onSave, onClose, onDel
   const [end, setEnd] = useState(() => localValue(task.end));
   const [color, setColor] = useState(task.color);
   const [completed, setCompleted] = useState(task.completed);
+  const [minutes, setMinutes] = useState(task.reminder_minutes ?? 0);
+  const [repeat, setRepeat] = useState<TaskInput['repeat']>();
+  const [count, setCount] = useState('4');
   const [validation, setValidation] = useState('');
 
   useEffect(() => {
@@ -65,7 +75,14 @@ export default function TaskEditor({ task, saving, error, onSave, onClose, onDel
       return;
     }
     setValidation('');
-    onSave({ title: title.trim(), description, start: from, end: to, color, completed });
+    const input: TaskInput = { title: title.trim(), description, start: from, end: to, color, completed };
+    if (mode === 'personal') input.reminder_minutes = minutes || null;
+    if (repeat && !task.id) {
+      input.repeat = repeat;
+      input.occurrences = Number(count);
+      input.time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
+    onSave(input);
   }
 
   return (
@@ -109,6 +126,44 @@ export default function TaskEditor({ task, saving, error, onSave, onClose, onDel
               onChange={event => setEnd(event.target.value)} />
           </label>
         </div>
+        {mode && (
+          <div className="fields">
+            {!task.id && (
+              <label>
+                {t("Repeat")}
+                <select disabled={saving} value={repeat ?? ''}
+                  onChange={event => setRepeat((event.target.value || undefined) as TaskInput['repeat'])}>
+                  <option value="">{t("None")}</option>
+                  <option value="daily">{t("Daily")}</option>
+                  <option value="weekly">{t("Weekly")}</option>
+                  <option value="monthly">{t("Monthly")}</option>
+                </select>
+              </label>
+            )}
+            {repeat && (
+              <label>
+                {t("Total occurrences")}
+                <input type="number" disabled={saving} min="2" max="52" required value={count}
+                  onChange={event => setCount(event.target.value)} />
+              </label>
+            )}
+            {mode === 'personal' && (
+              <label>
+                {t("Email reminder")}
+                <select disabled={saving} value={minutes} onChange={event => setMinutes(Number(event.target.value))}>
+                  <option value="0">{t("None")}</option>
+                  {[5, 15, 30, 60].map(value =>
+                    <option key={value} value={value}>{t("{value} min before", String(value))}</option>)}
+                  <option value="1440">{t("1 day before")}</option>
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {minutes > 0 && !completed && Date.parse(start) <= Date.now() && (
+          <p>{t("Reminders are sent only for upcoming tasks.")}</p>
+        )}
+        {task.series_id && <p>{t("Changes apply only to this occurrence.")}</p>}
         <div className="fields">
           <label>
             {t("Color")}
@@ -124,6 +179,8 @@ export default function TaskEditor({ task, saving, error, onSave, onClose, onDel
         {(validation || error) && <div className="error" role="alert">{validation || error}</div>}
         <div className="actions">
           {onDelete && <button type="button" className="danger" disabled={saving} onClick={onDelete}>{t("Delete")}</button>}
+          {onDeleteFollowing && <button type="button" className="danger" disabled={saving}
+            onClick={onDeleteFollowing}>{t("Delete this and following")}</button>}
           <span />
           <button type="button" disabled={saving} onClick={onClose}>{t("Cancel")}</button>
           <button type="submit" className="primary" disabled={saving}>

@@ -1,17 +1,18 @@
 import logging
 import smtplib
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Cookie,
     Depends,
     HTTPException,
     Request,
     Response,
 )
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -19,8 +20,9 @@ from app.account_deletion import remove_account_data
 from app.admin_auth import has_other_active_admin, lock_admin_roles
 from app.config import COOKIE_SECURE
 from app.database import get_db
-from app.email_service import send_activation_email
-from app.language import request_language
+from app.email_service import send_activation_email, send_reset_email
+from app.limits import check_limit
+from app.language import Language, request_language
 from app.models.activation_token import ActivationToken
 from app.models.audit_log import AuditLog
 from app.models.user import User
@@ -31,6 +33,7 @@ from app.schemas.auth import (
     DeleteAccountInput,
     LoginInput,
     LoginResponse,
+    RecoveryInput,
     RegisterInput,
     RegisterResponse,
     UserOut,
@@ -51,6 +54,14 @@ REGISTER_MESSAGE = (
 LOGIN_ERROR = "Invalid email or password."
 
 
+def send_account_link(email: str, token: str, language: Language, reset: bool) -> None:
+    try:
+        send = send_reset_email if reset else send_activation_email
+        send(email, token, language)
+    except (smtplib.SMTPException, OSError):
+        logger.error("Account email delivery failed.")
+
+
 @router.post(
     "/register",
     response_model=RegisterResponse,
@@ -58,10 +69,12 @@ LOGIN_ERROR = "Invalid email or password."
 )
 def register(
     payload: RegisterInput,
+    background: BackgroundTasks,
     request: Request,
     db: Session = Depends(get_db),
 ):
     email = str(payload.email).strip().lower()
+    check_limit(db, "register", email, 5)
     first_name = payload.first_name.strip()
 
     if not first_name:
@@ -101,21 +114,7 @@ def register(
         db.rollback()
         return RegisterResponse(message=REGISTER_MESSAGE)
 
-    try:
-        send_activation_email(
-            recipient_email=email,
-            activation_token=token,
-            language=request_language(request),
-        )
-        logger.info(
-            "Activation email accepted by SMTP server."
-        )
-
-    except (smtplib.SMTPException, OSError):
-        logger.exception(
-            "Activation email delivery failed."
-        )
-
+    background.add_task(send_account_link, email, token, request_language(request), False)
     return RegisterResponse(message=REGISTER_MESSAGE)
 
 
@@ -132,7 +131,6 @@ def activate_account(
     activation_token = db.scalar(
         select(ActivationToken)
         .where(ActivationToken.token_hash == token_hash)
-        .with_for_update()
     )
 
     if activation_token is None:
@@ -152,13 +150,9 @@ def activate_account(
             detail="Invalid or expired activation token.",
         )
 
-    user = db.scalar(
-        select(User)
-        .where(User.id == activation_token.user_id)
-        .with_for_update()
-    )
+    user = db.get(User, activation_token.user_id, with_for_update=True)
 
-    if user is None or user.is_active:
+    if user is None or user.is_active or not db.get(ActivationToken, activation_token.id, with_for_update=True):
         raise HTTPException(
             status_code=400,
             detail="Invalid or expired activation token.",
@@ -167,7 +161,7 @@ def activate_account(
     user.password_hash = hash_password(payload.password)
     user.is_active = True
 
-    db.delete(activation_token)
+    db.execute(delete(ActivationToken).where(ActivationToken.user_id == user.id))
     db.commit()
 
     return ActivateAccountResponse(
@@ -186,9 +180,8 @@ def login(
 ):
     email = str(payload.email).strip().lower()
 
-    user = db.scalar(
-        select(User).where(User.email == email)
-    )
+    check_limit(db, "login", email, 10)
+    user = db.scalar(select(User).where(User.email == email).with_for_update())
 
     if (
         user is None
@@ -335,3 +328,51 @@ def logout(
 
     clear_session_cookie(response)
     return {"message": "Logged out successfully."}
+
+
+@router.post("/recover", status_code=202)
+def recover(
+    payload: RecoveryInput, request: Request, background: BackgroundTasks, db: Session = Depends(get_db)
+):
+    """Send activation for pending accounts or a reset for active accounts."""
+    email = str(payload.email).strip().lower()
+    check_limit(db, "recover", email, 3)
+    response = {"message": "If eligible, you will receive an email."}
+    user = db.scalar(select(User).where(User.email == email).with_for_update())
+    if not user:
+        return response
+
+    token = generate_token()
+    now = datetime.now(timezone.utc)
+    if user.is_active:
+        user.reset_hash = hash_token(token)
+        user.reset_expires = now + timedelta(minutes=30)
+    else:
+        db.execute(delete(ActivationToken).where(
+            ActivationToken.user_id == user.id, ActivationToken.expires_at <= now
+        ))
+        db.add(ActivationToken(user_id=user.id, token_hash=hash_token(token),
+                               expires_at=now + ACTIVATION_TTL))
+    db.commit()
+
+    background.add_task(send_account_link, email, token, request_language(request), user.is_active)
+    return response
+
+
+@router.post("/reset", status_code=204)
+def reset_password(payload: ActivateAccountInput, response: Response, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(
+        User.reset_hash == hash_token(payload.token),
+        User.is_active.is_(True),
+    ).with_for_update())
+    now = datetime.now(timezone.utc)
+    if not user or not user.reset_expires or user.reset_expires <= now:
+        raise HTTPException(400, "Invalid or expired reset token.")
+    user.password_hash = hash_password(payload.password)
+    user.reset_hash = user.reset_expires = None
+    db.execute(update(UserSession).where(
+        UserSession.user_id == user.id, UserSession.revoked_at.is_(None)
+    ).values(revoked_at=now))
+    db.add(AuditLog(user_id=user.id, action="PASSWORD_RESET", resource_type="user", resource_id=user.id))
+    db.commit()
+    clear_session_cookie(response)

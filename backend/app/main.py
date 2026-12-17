@@ -7,9 +7,10 @@ from app.config import ALLOWED_ORIGINS
 from app.csrf import check_csrf
 from app.database import engine
 from app.language import request_language
+from app.scheduling import lifespan
 from app.routers import admin, auth, tasks
 
-app = FastAPI(title="Planoriva API", version="1.0.0")
+app = FastAPI(title="Planoriva API", version="1.1.0", lifespan=lifespan)
 
 
 @app.middleware("http")

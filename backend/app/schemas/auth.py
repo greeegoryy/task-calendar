@@ -47,7 +47,7 @@ class ActivateAccountResponse(BaseModel):
 
 class LoginInput(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=128)
 
 
 class LoginResponse(BaseModel):
@@ -70,3 +70,7 @@ class UserOut(BaseModel):
 
 class DeleteAccountInput(BaseModel):
     password: str = Field(min_length=1, max_length=128)
+
+
+class RecoveryInput(BaseModel):
+    email: EmailStr

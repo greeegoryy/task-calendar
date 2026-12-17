@@ -219,6 +219,7 @@ main {
 }
 
 .modal input:not([type=checkbox]),
+.modal select,
 .modal textarea {
   width: 100%;
   border: 1px solid #cbd5e1;
@@ -1010,3 +1011,125 @@ main:not(.auth-content) > section a:hover {
 .task-editor .actions {
   flex-wrap: wrap;
 }
+
+.theme-button {
+  display: inline-grid;
+  place-items: center;
+  padding: 10px;
+}
+.auth-content > .theme-button {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+}
+.auth-content { padding-top: 68px; }
+.auth-switch { margin-top: 20px; }
+.demo-link {
+  display: block;
+  margin-top: 20px;
+  padding: 13px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid #c9c7f9;
+  border-radius: 11px;
+  background: #f2f1ff;
+  color: #4338ca;
+}
+.demo-link:hover { text-decoration: underline; }
+.demo-toolbar { font-size: 14px; }
+.demo-toolbar a { font-weight: 700; color: #4338ca; }
+.demo-toolbar > span { flex: 1; }
+.calendar-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.task-editor label { min-width: 0; }
+.task-editor input { min-width: 0; }
+.my-day { max-width: 760px; margin: auto; padding: 8px; }
+.my-day h2 { margin: 0 0 12px; }
+.my-day h2::first-letter { text-transform: uppercase; }
+.my-day progress { width: 100%; margin: 10px 0 16px; }
+.my-day :is(input, progress) { accent-color: #6354ce; }
+.agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-left: 4px solid;
+  padding-left: 12px;
+  margin: 14px 0;
+}
+.agenda-row input { width: 20px; height: 20px; cursor: pointer; flex: none; }
+.agenda-row button { display: grid; flex: 1; gap: 4px; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+.agenda-row :is(time, small) { font-size: 13px; font-weight: 500; opacity: .86; }
+@media (max-width: 760px) {
+  .session-toolbar, .session-toolbar > div { gap: 5px; }
+  .session-toolbar button { padding: 5px 7px; }
+  .task-calendar--compact > header { flex-wrap: wrap; }
+  .task-calendar--compact h1 { font-size: 21px; }
+  .demo-toolbar { font-size: 12px; }
+  .calendar-actions { gap: 4px; }
+  .task-editor .actions button { padding: 9px; font-size: 14px; }
+}
+
+/* Theme colors also cover lazy-loaded admin views and FullCalendar controls. */
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --page: #101523;
+  --panel: #1a2235;
+  --field: #121b2d;
+  --edge: #36445d;
+  --text: #edf2ff;
+  --muted: #b6c3db;
+  --link: #b8b2ff;
+}
+[data-theme=dark] body, [data-theme=dark] .auth-content {
+  color: var(--text);
+  background: var(--page);
+}
+[data-theme=dark] .auth-hero {
+  background: radial-gradient(circle at 20% 5%, #5045a0, transparent 70%), #24204d;
+}
+[data-theme=dark] :is(main:not(.auth-content), .modal, .auth-card, .auth-preview,
+  .admin-panel .admin-content, .admin-panel .admin-table-wrapper, .admin-stat-card, .admin-panel .admin-audit-modal) {
+  background: var(--panel);
+  border-color: var(--edge);
+  color: var(--text);
+}
+[data-theme=dark] :is(.auth-card h2, .auth-form label, main > form label, .admin-panel .admin-section-header h2,
+  .admin-stat-card strong, .admin-panel .admin-filters label, .admin-panel .admin-table td,
+  .admin-user-name, .admin-audit-details strong, .admin-audit-details span,
+  main:not(.auth-content) > section h2) { color: var(--text); border-color: var(--edge); }
+[data-theme=dark] :is(header p, .auth-switch, .auth-card p, .admin-section-header p, .admin-user-email,
+  .admin-task-description, .admin-edit-owner, .admin-stat-card span, .admin-pagination,
+  main:not(.auth-content) > section p) { color: var(--muted); }
+[data-theme=dark] :is(.auth-switch button, .eyebrow, .demo-toolbar a, .auth-mobile-brand) { color: var(--link); }
+[data-theme=dark] :is(.modal input:not([type=checkbox]), .modal textarea, .modal select,
+  .auth-form input, main > form input, .account-delete-form input, .admin-panel .admin-filters input,
+  .admin-panel .admin-filters select, .admin-panel .admin-table th, .admin-audit-code, .admin-audit-json) {
+  background: var(--field);
+  border-color: var(--edge);
+  color: var(--text);
+}
+[data-theme=dark] input::placeholder, [data-theme=dark] textarea::placeholder { color: #9aa8c2; }
+[data-theme=dark] :is(button:not(.primary,.auth-submit,.fc-button,.selected,.auth-switch button), .demo-link,
+  .admin-panel .admin-table tbody tr:hover, .auth-preview > div) {
+  color: var(--text);
+  background: #27334c;
+  border-color: #445476;
+}
+[data-theme=dark] button.danger:not(.primary) { color: #ffb6b6; }
+[data-theme=dark] .auth-preview > div { border-left-color: #a399ff; }
+[data-theme=dark] .auth-preview > div:first-of-type { border-left-color: #45c493; }
+[data-theme=dark] .auth-preview > div:last-of-type { border-left-color: #ffc078; }
+[data-theme=dark] .fc {
+  --fc-page-bg-color: var(--panel);
+  --fc-border-color: var(--edge);
+  --fc-today-bg-color: #2e345e;
+  --fc-neutral-bg-color: #27334c;
+  --fc-button-bg-color: #27334c;
+  --fc-button-border-color: #445476;
+  --fc-button-text-color: var(--text);
+  --fc-button-hover-bg-color: #34446a;
+  --fc-button-hover-border-color: #6b74ce;
+}
+[data-theme=dark] .fc .calendar-picked-day { --fc-today-bg-color: #38346b; }
+[data-theme=dark] .fc .calendar-picked-day .fc-daygrid-day-number { color: var(--text); }

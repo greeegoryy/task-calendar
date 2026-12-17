@@ -1,6 +1,6 @@
-
 from datetime import datetime
 from uuid import UUID
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -27,7 +27,24 @@ class TaskInput(BaseModel):
         return self
 
 
-class TaskOut(TaskInput):
+class PersonalTaskInput(TaskInput):
+    reminder_minutes: Literal[5, 15, 30, 60, 1440] | None = None
+
+
+class TaskCreate(PersonalTaskInput):
+    repeat: Literal["daily", "weekly", "monthly"] | None = None
+    occurrences: int = Field(default=1, ge=1, le=52)
+    time_zone: str = Field(default="UTC", max_length=64)
+
+    @model_validator(mode="after")
+    def validate_series(self):
+        if bool(self.repeat) != (self.occurrences > 1):
+            raise ValueError("A series requires a frequency and at least two occurrences.")
+        return self
+
+
+class TaskOut(PersonalTaskInput):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    series_id: UUID | None

@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
 
 concurrency:
@@ -45,8 +46,13 @@ jobs:
           fi
 
       - uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
-      - name: Render release
-        run: bash scripts/render-release.sh "$GITHUB_REPOSITORY" "$SHA" "$RELEASE"
+      - name: Render the exact images from the successful staging run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n release-digests -D "$RUNNER_TEMP/digests"
+          bash scripts/render-release.sh "$GITHUB_REPOSITORY" "$SHA" "$RELEASE" "$RUNNER_TEMP/digests"
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:

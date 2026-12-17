@@ -3,6 +3,8 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import AccountSettings from './AccountSettings';
 import ActivateAccount from './ActivateAccount';
+import Recover from './Recover';
+import ThemeButton from './ThemeButton';
 import Login from './Login';
 import Register from './Register';
 
@@ -19,7 +21,7 @@ type User = {
   is_admin: boolean;
 };
 
-type AuthScreen = 'login' | 'register' | 'activate';
+type AuthScreen = 'login' | 'register' | 'activate' | 'recover';
 type AppScreen = 'calendar' | 'admin' | 'account';
 
 export default function App() {
@@ -32,7 +34,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [accountDeleted, setAccountDeleted] = useState(false);
 
-  const path = window.location.pathname;
+  const path = window.location.pathname.replace(/\/$/, '');
+  const standalone = path === '/activate' || path === '/reset' || path === '/demo';
 
   const handleSessionExpired = useCallback(() => {
     setUser(null);
@@ -64,13 +67,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (path === '/activate' || path === '/activate/') {
-      setCheckingSession(false);
-      return;
-    }
-
-    void checkSession();
-  }, [checkSession, path]);
+    if (!standalone) void checkSession();
+  }, [checkSession, standalone]);
 
   const handleLoginSuccess = async () => {
     setAccountDeleted(false);
@@ -99,8 +97,22 @@ export default function App() {
     }
   };
 
-  if (path === '/activate' || path === '/activate/') {
-    return <ActivateAccount />;
+  if (path === '/demo') {
+    return (
+      <div className="calendar-session">
+        <div className="shell session-toolbar demo-toolbar">
+          <span>{t("Demo · Changes disappear when you leave or refresh.")}</span>
+          <div><ThemeButton /><a href="/">{t("Exit demo")}</a></div>
+        </div>
+        <Suspense fallback={<p role="status">{t("Loading…")}</p>}>
+          <TaskCalendar demo onSessionExpired={handleSessionExpired} />
+        </Suspense>
+      </div>
+    );
+  }
+
+  if (standalone) {
+    return <ActivateAccount reset={path === '/reset'} />;
   }
 
   if (checkingSession) {
@@ -118,6 +130,10 @@ export default function App() {
         setAuthScreen('activate');
       }
       : undefined;
+
+    if (authScreen === 'recover') {
+      return <Recover onBack={() => setAuthScreen('login')} />;
+    }
 
     if (authScreen === 'activate') {
       return <ActivateAccount onBackToLogin={() => setAuthScreen('login')} />;
@@ -138,6 +154,7 @@ export default function App() {
 
         {authScreen === 'register' ? (
           <Register
+            onRecover={() => setAuthScreen('recover')}
             onActivateClick={openActivation}
             onLoginClick={() => {
               setError('');
@@ -146,6 +163,7 @@ export default function App() {
           />
         ) : (
           <Login
+            onRecover={() => setAuthScreen('recover')}
             onActivateClick={openActivation}
             onLoginSuccess={handleLoginSuccess}
             onRegisterClick={() => {
@@ -162,13 +180,9 @@ export default function App() {
     <div className={appScreen === 'calendar' ? 'calendar-session' : undefined}>
       <div className="shell session-toolbar">
         <div>
-          <button
-            type="button"
-            onClick={() => setAppScreen('calendar')}
-            disabled={appScreen === 'calendar'}
-          >
-            {t("Calendar")}
-          </button>
+          {appScreen !== 'calendar' && (
+            <button type="button" onClick={() => setAppScreen('calendar')}>{t("Calendar")}</button>
+          )}
 
           {user.is_admin && (
             <button
@@ -182,6 +196,7 @@ export default function App() {
         </div>
 
         <div>
+          <ThemeButton />
           <button
             className="session-account"
             type="button"

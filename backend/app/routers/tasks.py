@@ -1,6 +1,6 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,7 +8,9 @@ from app.database import get_db
 from app.models.audit_log import AuditLog
 from app.models.task import Task
 from app.models.user import User
-from app.schemas.task import TaskInput, TaskOut
+from app.language import request_language
+from app.scheduling import occurrence_times, schedule_reminder
+from app.schemas.task import PersonalTaskInput, TaskCreate, TaskOut
 from app.session_auth import get_current_user
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -44,16 +46,25 @@ def list_tasks(
 
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(
-    payload: TaskInput,
+    payload: TaskCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    task = Task(**payload.model_dump(), user_id=current_user.id)
-    db.add(task)
-    db.flush()  # Generate the task ID before recording the event.
-    add_task_audit(db, task, "TASK_CREATED")
+    series = uuid4() if payload.repeat else None
+    fields = payload.model_dump(exclude={"start", "end", "repeat", "occurrences", "time_zone"})
+    created = []
+    language = request_language(request)
+    for start, end in occurrence_times(payload.start, payload.end, payload.repeat,
+                                       payload.occurrences, payload.time_zone):
+        task = Task(**fields, id=uuid4(), user_id=current_user.id, start=start, end=end,
+                    series_id=series)
+        schedule_reminder(task, language)
+        db.add(task)
+        add_task_audit(db, task, "TASK_CREATED")
+        created.append(task)
     db.commit()
-    return task
+    return created[0]
 
 
 @router.get("/{task_id}", response_model=TaskOut)
@@ -68,13 +79,20 @@ def get_task(
 @router.put("/{task_id}", response_model=TaskOut)
 def update_task(
     task_id: UUID,
-    payload: TaskInput,
+    payload: PersonalTaskInput,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     task = owned_task(db, current_user.id, task_id, lock=True)
-    for key, value in payload.model_dump().items():
+    before = task.start, task.completed, task.reminder_minutes
+    fields = payload.model_dump()
+    if "reminder_minutes" not in payload.model_fields_set:
+        fields.pop("reminder_minutes")
+    for key, value in fields.items():
         setattr(task, key, value)
+    if before != (task.start, task.completed, task.reminder_minutes):
+        schedule_reminder(task, request_language(request))
     add_task_audit(db, task, "TASK_UPDATED")
     db.commit()
     return task
@@ -83,10 +101,17 @@ def update_task(
 @router.delete("/{task_id}", status_code=204)
 def delete_task(
     task_id: UUID,
+    following: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     task = owned_task(db, current_user.id, task_id, lock=True)
-    add_task_audit(db, task, "TASK_DELETED")
-    db.delete(task)
+    targets = [task]
+    if following and task.series_id:
+        targets = db.scalars(select(Task).where(
+            Task.user_id == current_user.id, Task.series_id == task.series_id, Task.start >= task.start,
+        ).order_by(Task.id).with_for_update()).all()
+    for target in targets:
+        add_task_audit(db, target, "TASK_DELETED")
+        db.delete(target)
     db.commit()

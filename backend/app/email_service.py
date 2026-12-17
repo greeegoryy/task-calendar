@@ -54,6 +54,40 @@ def send_activation_email(
             "If you did not sign up, you can ignore this message."
         )
 
+    deliver(message)
+
+
+def send_reset_email(email: str, token: str, language: Language) -> None:
+    message = EmailMessage()
+    message["From"] = SMTP_FROM_EMAIL
+    message["To"] = email
+    url = f"{APP_BASE_URL}/reset#token={token}"
+    if language == "pl":
+        message["Subject"] = "Planoriva – zmiana hasła"
+        message.set_content(
+            f"Ustaw nowe hasło w ciągu 30 minut.\n\n{url}\n\n"
+            "Jeśli to nie Ty prosisz o zmianę, zignoruj tę wiadomość."
+        )
+    else:
+        message["Subject"] = "Planoriva - Reset your password"
+        message.set_content(
+            f"Set a new password within 30 minutes.\n\n{url}\n\n"
+            "If you didn't request this change, ignore this message."
+        )
+    deliver(message)
+
+
+def send_reminder(email: str, title: str, language: str) -> None:
+    message = EmailMessage()
+    message["From"] = SMTP_FROM_EMAIL
+    message["To"] = email
+    message["Subject"] = "Planoriva – przypomnienie" if language == "pl" else "Planoriva reminder"
+    label = "Nadchodzące zadanie" if language == "pl" else "Upcoming task"
+    message.set_content(f"{label}\n{title}\n\n{APP_BASE_URL}/")
+    deliver(message)
+
+
+def deliver(message: EmailMessage) -> None:
     with smtplib.SMTP(
         SMTP_HOST,
         SMTP_PORT,

@@ -1,3 +1,4 @@
+import ThemeButton from './ThemeButton';
 import { t } from './language';
 
 import { useState } from 'react';
@@ -5,14 +6,15 @@ import { useState } from 'react';
 import { apiRequest, ApiError, iosActivationToken } from './api';
 
 type ActivateAccountProps = {
+  reset?: boolean;
   onBackToLogin?: () => void;
 };
 
-export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps) {
+export default function ActivateAccount({ onBackToLogin, reset = false }: ActivateAccountProps) {
   const [activationLink, setActivationLink] = useState('');
   const token = onBackToLogin
     ? iosActivationToken(activationLink)
-    : new URLSearchParams(window.location.search).get('token');
+    : new URLSearchParams(reset ? window.location.hash.slice(1) : window.location.search).get('token');
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,7 +44,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
     setLoading(true);
 
     try {
-      await apiRequest('/auth/activate', {
+      await apiRequest(reset ? '/auth/reset' : '/auth/activate', {
         method: 'POST',
         body: JSON.stringify({ token, password })
       });
@@ -58,8 +60,8 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 400
-          ? t("This activation link is invalid or has expired.")
-          : t("We couldn't activate your account. Please try again.")
+          ? reset ? t("This reset link is invalid or has expired.") : t("This activation link is invalid or has expired.")
+          : reset ? t("Could not submit the form.") : t("We couldn't activate your account. Please try again.")
       );
     } finally {
       setLoading(false);
@@ -71,20 +73,21 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
       <header>
         <div>
           <span className="eyebrow">PLANORIVA</span>
-          <h1>{t("Account activation")}</h1>
-          <p>{t("Set a password to activate your account.")}</p>
+          <h1>{reset ? t("Password reset") : t("Account activation")}</h1>
+          <p>{reset ? t("Choose a new password of at least 12 characters.") : t("Set a password to activate your account.")}</p>
         </div>
+        <ThemeButton />
       </header>
 
       <main>
         {success ? (
           <section>
-            <h2>{t("Your account is active!")}</h2>
+            <h2>{reset ? t("Your password has been changed.") : t("Your account is active!")}</h2>
             <p>{t("You can now sign in to Planoriva.")}</p>
             {onBackToLogin ? (
               <button type="button" onClick={onBackToLogin}>{t("Back to sign in")}</button>
             ) : (
-              <a href="/">{t("Go to calendar")}</a>
+              <a href="/">{reset ? t("Back to sign in") : t("Go to calendar")}</a>
             )}
           </section>
         ) : (
@@ -106,7 +109,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
 
             {!onBackToLogin && !token && (
               <div className="error" role="alert">
-                {t("The activation token is missing.")}
+                {reset ? t("This reset link is invalid or has expired.") : t("The activation token is missing.")}
               </div>
             )}
 
@@ -152,8 +155,8 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
               disabled={loading || (!onBackToLogin && !token)}
             >
               {loading
-                ? t("Activating…")
-                : t("Activate account")}
+                ? reset ? t("Saving…") : t("Activating…")
+                : reset ? t("Save new password") : t("Activate account")}
             </button>
             {onBackToLogin && (
               <button type="button" onClick={onBackToLogin}>{t("Back to sign in")}</button>
