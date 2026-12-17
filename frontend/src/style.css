@@ -1089,7 +1089,8 @@ main:not(.auth-content) > section a:hover {
   background: radial-gradient(circle at 20% 5%, #5045a0, transparent 70%), #24204d;
 }
 [data-theme=dark] :is(main:not(.auth-content), .modal, .auth-card, .auth-preview,
-  .admin-panel .admin-content, .admin-panel .admin-table-wrapper, .admin-stat-card, .admin-panel .admin-audit-modal) {
+  .admin-panel .admin-content, .admin-tabs, .admin-edit-owner, .admin-panel .admin-table-wrapper,
+  .admin-stat-card, .admin-panel .admin-audit-modal) {
   background: var(--panel);
   border-color: var(--edge);
   color: var(--text);

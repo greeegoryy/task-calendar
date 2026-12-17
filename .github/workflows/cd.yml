@@ -31,7 +31,7 @@ jobs:
       RELEASE: ${{ github.workspace }}/release
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SHA }}
           persist-credentials: false
@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
 
-      - uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
+      - uses: azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
       - name: Render the exact images from the successful staging run
         env:
           GH_TOKEN: ${{ github.token }}
