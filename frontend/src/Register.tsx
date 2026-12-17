@@ -1,16 +1,12 @@
-
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { t } from './language';
+import { useState, type FormEvent } from 'react';
+import AuthLayout from './AuthLayout';
 
 import { apiRequest, ApiError } from './api';
 
 type RegisterProps = {
   onLoginClick: () => void;
   onActivateClick?: () => void;
-};
-
-type RegisterResponse = {
-  message: string;
 };
 
 export default function Register({
@@ -31,7 +27,7 @@ export default function Register({
     setError('');
 
     try {
-      await apiRequest<RegisterResponse>('/auth/register', {
+      await apiRequest('/auth/register', {
         method: 'POST',
         body: JSON.stringify({
           first_name: firstName.trim(),
@@ -43,14 +39,14 @@ export default function Register({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 403) {
-          setError('Żądanie zostało odrzucone.');
+          setError(t("The request was rejected."));
         } else if (err.status === 422) {
-          setError('Sprawdź poprawność wprowadzonych danych.');
+          setError(t("Check the information you entered."));
         } else {
-          setError('Nie udało się wysłać formularza.');
+          setError(t("Could not submit the form."));
         }
       } else {
-        setError('Nie można połączyć się z serwerem.');
+        setError(t("Could not connect to the server."));
       }
     } finally {
       setLoading(false);
@@ -58,168 +54,95 @@ export default function Register({
   };
 
   return (
-    <div className="auth-page">
-      <aside className="auth-hero">
-        <div className="auth-brand">
-          <span className="auth-brand-icon">✓</span>
-          <span>Planoriva</span>
-        </div>
-
-        <div className="auth-hero-content">
-          <span className="auth-hero-eyebrow">
-            YOUR PERSONAL PRODUCTIVITY SPACE
-          </span>
-
-          <h1>
-            A better day
-            <br />
-            starts with a plan.
-          </h1>
-
+    <AuthLayout>
+      {success ? (
+        <div className="auth-success">
+          <div className="auth-success-icon">✓</div>
+          <h2>{t("Check your inbox")}</h2>
           <p>
-            Dołącz do Planoriva i zacznij organizować
-            swoje zadania w jednym miejscu.
+            {t("If your address is eligible, you'll receive an email with an activation link.")}
           </p>
-
-          <div className="auth-benefits">
-            <div><span>✓</span> Twój osobisty kalendarz</div>
-            <div><span>✓</span> Wszystkie zadania w jednym miejscu</div>
-            <div><span>✓</span> Więcej kontroli nad swoim czasem</div>
+          <p>
+            {onActivateClick
+              ? t("Copy the link from the email and paste it into the activation form.")
+              : t("Follow the link to set your password.")}
+          </p>
+          <button
+            className="auth-submit"
+            type="button"
+            onClick={onActivateClick ?? onLoginClick}
+          >
+            {onActivateClick ? t("Open activation form") : t("Back to sign in")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="auth-card-header">
+            <h2>{t("Create your Planoriva account")}</h2>
+            <p>{t("We'll email you a link to set your password. The link expires in 24 hours.")}</p>
           </div>
 
-          <div className="auth-preview" aria-hidden="true">
-            <div className="auth-preview-top">
-              <span>My week</span>
-              <span>November 2026</span>
-            </div>
+          <form
+            onSubmit={handleSubmit}
+            className="auth-form"
+          >
+            <label htmlFor="register-name">{t("First name")}</label>
+            <input
+              id="register-name"
+              type="text"
+              autoComplete="given-name"
+              required
+              maxLength={100}
+              value={firstName}
+              onChange={event =>
+                setFirstName(event.target.value)
+              }
+              placeholder={t("Your first name")}
+            />
 
-            <div className="auth-preview-grid">
-              {['MON', 'TUE', 'WED', 'THU', 'FRI'].map(day => (
-                <div key={day} className="auth-preview-day">
-                  <span>{day}</span>
-                  <i />
-                  <i />
-                </div>
-              ))}
-            </div>
+            <label htmlFor="register-email">
+              {t("Email address")}
+            </label>
+            <input
+              id="register-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={event =>
+                setEmail(event.target.value)
+              }
+              placeholder="anna@example.com"
+            />
 
-            <div className="auth-preview-task">
-              <span className="auth-preview-dot" />
-              Small steps. Big results.
-            </div>
+            {error && (
+              <div className="error" role="alert">
+                {error}
+              </div>
+            )}
+
+            <button
+              className="auth-submit"
+              type="submit"
+              disabled={loading}
+            >
+              {loading
+                ? t("Sending…")
+                : t("Create account")}
+            </button>
+          </form>
+
+          <div className="auth-switch">
+            {t("Already have an account?")}
+            <button
+              type="button"
+              onClick={onLoginClick}
+            >
+              {t("Sign in")}
+            </button>
           </div>
-        </div>
-
-        <div className="auth-hero-footer">
-          Plan your day. Own your time.
-        </div>
-      </aside>
-
-      <main className="auth-content">
-        <div className="auth-mobile-brand">Planoriva</div>
-
-        <section className="auth-card">
-          {success ? (
-            <div className="auth-success">
-              <div className="auth-success-icon">✓</div>
-              <h2>Sprawdź swoją skrzynkę e-mail</h2>
-              <p>
-                Jeśli rejestracja może zostać zrealizowana,
-                otrzymasz wiadomość z linkiem aktywacyjnym.
-              </p>
-              <p>
-                {onActivateClick
-                  ? 'Skopiuj link z wiadomości i wklej go w formularzu aktywacji.'
-                  : 'Kliknij link i ustaw hasło do swojego konta.'}
-              </p>
-              <button
-                className="auth-submit"
-                type="button"
-                onClick={onActivateClick ?? onLoginClick}
-              >
-                {onActivateClick ? 'Otwórz formularz aktywacji' : 'Wróć do logowania'}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="auth-card-header">
-                <span className="auth-card-eyebrow">
-                  GET STARTED
-                </span>
-                <h2>Utwórz konto Planoriva</h2>
-                <p>
-                  Zacznij planować swój dzień.
-                  To zajmie tylko chwilę.
-                </p>
-              </div>
-
-              <form
-                onSubmit={handleSubmit}
-                className="auth-form"
-              >
-                <label htmlFor="register-name">Imię</label>
-                <input
-                  id="register-name"
-                  type="text"
-                  autoComplete="given-name"
-                  required
-                  maxLength={100}
-                  value={firstName}
-                  onChange={event =>
-                    setFirstName(event.target.value)
-                  }
-                  placeholder="Twoje imię"
-                />
-
-                <label htmlFor="register-email">
-                  Adres e-mail
-                </label>
-                <input
-                  id="register-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={event =>
-                    setEmail(event.target.value)
-                  }
-                  placeholder="twoj@email.com"
-                />
-
-                {error && (
-                  <div className="error" role="alert">
-                    {error}
-                  </div>
-                )}
-
-                <button
-                  className="auth-submit"
-                  type="submit"
-                  disabled={loading}
-                >
-                  {loading
-                    ? 'Wysyłanie...'
-                    : 'Utwórz konto'}
-                </button>
-              </form>
-
-              <div className="auth-switch">
-                Masz już konto?
-                <button
-                  type="button"
-                  onClick={onLoginClick}
-                >
-                  Zaloguj się
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-
-        <div className="auth-content-footer">
-          © Planoriva · Make every day count.
-        </div>
-      </main>
-    </div>
+        </>
+      )}
+    </AuthLayout>
   );
 }

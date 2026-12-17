@@ -1,14 +1,15 @@
-
-import { useCallback, useEffect, useState } from 'react';
+import { t } from './language';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
 import AccountSettings from './AccountSettings';
 import ActivateAccount from './ActivateAccount';
-import AdminPanel from './AdminPanel';
 import Login from './Login';
 import Register from './Register';
-import TaskCalendar from './TaskCalendar';
 
 import { apiRequest, ApiError, isIOS } from './api';
+
+const TaskCalendar = lazy(() => import('./TaskCalendar'));
+const AdminPanel = lazy(() => import('./AdminPanel'));
 
 type User = {
   id: string;
@@ -55,7 +56,7 @@ export default function App() {
       setAppScreen('calendar');
 
       if (!(err instanceof ApiError && err.status === 401)) {
-        setError('Nie udało się sprawdzić sesji.');
+        setError(t("Could not verify your session."));
       }
     } finally {
       setCheckingSession(false);
@@ -94,7 +95,7 @@ export default function App() {
         return;
       }
 
-      setError('Nie udało się wylogować. Spróbuj ponownie.');
+      setError(t("Could not sign out. Please try again."));
     }
   };
 
@@ -105,7 +106,7 @@ export default function App() {
   if (checkingSession) {
     return (
       <div className="shell">
-        <p>Sprawdzanie sesji...</p>
+        <p>{t("Checking session…")}</p>
       </div>
     );
   }
@@ -126,7 +127,7 @@ export default function App() {
       <>
         {accountDeleted && (
           <div className="shell">
-            <div className="admin-success" role="status">Twoje konto zostało usunięte.</div>
+            <div className="admin-success" role="status">{t("Your account has been deleted.")}</div>
           </div>
         )}
         {error && (
@@ -159,29 +160,14 @@ export default function App() {
 
   return (
     <div className={appScreen === 'calendar' ? 'calendar-session' : undefined}>
-      <div
-        className="shell session-toolbar"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap'
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            gap: 10,
-            alignItems: 'center'
-          }}
-        >
+      <div className="shell session-toolbar">
+        <div>
           <button
             type="button"
             onClick={() => setAppScreen('calendar')}
             disabled={appScreen === 'calendar'}
           >
-            Kalendarz
+            {t("Calendar")}
           </button>
 
           {user.is_admin && (
@@ -190,32 +176,26 @@ export default function App() {
               onClick={() => setAppScreen('admin')}
               disabled={appScreen === 'admin'}
             >
-              Panel administratora
+              {t("Admin panel")}
             </button>
           )}
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12
-          }}
-        >
+        <div>
           <button
             className="session-account"
             type="button"
             onClick={() => setAppScreen('account')}
             disabled={appScreen === 'account'}
           >
-            Ustawienia konta
+            {t("Account settings")}
           </button>
 
           <button
             type="button"
             onClick={handleLogout}
           >
-            Wyloguj
+            {t("Sign out")}
           </button>
         </div>
       </div>
@@ -228,27 +208,29 @@ export default function App() {
         </div>
       )}
 
-      {appScreen === 'account' ? (
-        <AccountSettings
-          email={user.email}
-          isAdmin={user.is_admin}
-          onAccountDeleted={() => {
-            handleSessionExpired();
-            setError('');
-            setAccountDeleted(true);
-          }}
-          onSessionExpired={handleSessionExpired}
-        />
-      ) : appScreen === 'admin' && user.is_admin ? (
-        <AdminPanel
-          currentUserId={user.id}
-          onSessionExpired={handleSessionExpired}
-        />
-      ) : (
-        <TaskCalendar
-          onSessionExpired={handleSessionExpired}
-        />
-      )}
+      <Suspense fallback={<p className="shell" role="status">{t("Loading…")}</p>}>
+        {appScreen === 'account' ? (
+          <AccountSettings
+            email={user.email}
+            isAdmin={user.is_admin}
+            onAccountDeleted={() => {
+              handleSessionExpired();
+              setError('');
+              setAccountDeleted(true);
+            }}
+            onSessionExpired={handleSessionExpired}
+          />
+        ) : appScreen === 'admin' && user.is_admin ? (
+          <AdminPanel
+            currentUserId={user.id}
+            onSessionExpired={handleSessionExpired}
+          />
+        ) : (
+          <TaskCalendar
+            onSessionExpired={handleSessionExpired}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

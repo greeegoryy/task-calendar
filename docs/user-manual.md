@@ -4,37 +4,14 @@ Planoriva is a task calendar and an AI-assisted learning project. This manual co
 
 ## 1. Run the application locally
 
-On Windows, start Docker Desktop and enable WSL 2 integration for your distribution. On Linux, you need a running Docker Engine, the Compose plugin, and permission to access the engine. The commands below use Bash or WSL. The basic Docker Compose commands also work in PowerShell.
-
-```bash
-docker version
-docker compose version
-git clone https://github.com/greeegoryy/task-calendar.git
-cd task-calendar
-docker compose config --quiet
-docker compose up --build --wait --wait-timeout 150
-docker compose ps -a
-```
-
-If you already cloned the repository, start from its root. On the first run, Docker may download base images and build the frontend and API containers. The `db` service starts PostgreSQL, and `migrate` runs `alembic upgrade head` and exits with code 0. The API starts after migration succeeds. The frontend becomes available after the API passes its health check. Mailpit captures email sent by this local instance.
-
-| Address | Purpose |
-| --- | --- |
-| [Application](http://localhost:3000) | Calendar, registration, and the administrator panel |
-| [Mailpit](http://localhost:8025) | Account activation emails |
-| [OpenAPI](http://localhost:8000/docs) | Swagger UI and the API endpoint list |
-| [Health check](http://localhost:3000/health) | A `{"status":"ok"}` response through Nginx, FastAPI, and PostgreSQL |
-
-Use `docker compose down` to stop the services and keep the data. After changing application code or a Dockerfile, run `docker compose up --build --wait`. Adding `--volumes` to `docker compose down` also deletes the database. Use it to deliberately reset a disposable demo instance.
-
-Local setup uses Docker Compose. Terraform is used for the cloud backup infrastructure. See [Infrastructure as code](devops.md#infrastructure-as-code-with-terraform) for its scope.
+Follow the [quick start](../README.md#run-locally) to build the stack. Mailpit captures local messages. You can inspect the [OpenAPI documentation](http://localhost:8000/docs) and [database readiness](http://localhost:3000/health). Use `docker compose down` to stop the services. Adding `--volumes` deletes local database data.
 
 ## 2. Register and use the calendar
 
-The application interface is in Polish. The labels below match what you see on screen.
+The interface and activation email use Polish for connections from Poland and English elsewhere. The local stack uses the region in your browser locale. [How language selection works](devops.md#language-selection-and-gke-setup)
 
 1. Open the registration form and enter a name and a test email address such as `demo@example.com`.
-2. In Mailpit, open **Planoriva - Activate your account** and follow the activation link. The link is single-use and expires after 24 hours.
+2. In Mailpit, open **Planoriva – aktywuj konto** or **Planoriva - Activate your account** and follow the activation link. The link is single-use and expires after 24 hours.
 3. Set a password between 12 and 128 characters, then sign in with your email address and password.
 4. Click or tap a day to highlight it and open the task form with that date. In Week or Day view, click a time slot to set the start time. You can also drag across a range or click **+ Nowe zadanie** (New task). Enter a title, times, and a color, then click **Zapisz** (Save).
 5. Click an existing task to edit it, mark it **Wykonane** (Done), or delete it. Drag the task to reschedule it or resize it to change its duration.
@@ -56,11 +33,11 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U calendar -d calendar \
   AND is_active RETURNING email, is_admin;"
 ```
 
-Sign out and sign back in to refresh the account details. Open **Panel administratora** (Administrator panel).
+Sign out and sign back in to refresh the account details. Open **Panel administratora** (Admin panel).
 
 - **Użytkownicy** (Users) lists accounts, their status, and their roles. Use **Usuń konto** (Delete account) in the account's row to delete it and its tasks. The action appears once the account has no administrator role. To remove an administrator account, use **Odbierz admina** (Revoke admin) first. The panel protects the last active administrator.
 - **Zadania** (Tasks) lets you filter, edit, and delete tasks across accounts. Create a task in a second account to demonstrate the difference between its owner's calendar and the administrator view.
-- **Historia aktywności** (Activity history) shows audit events such as sign-ins, task changes, and role changes made through the API. Setting the first administrator directly in the database bypasses the application audit trail. Use a change made through the panel to demonstrate an audit event.
+- **Historia aktywności** (Activity log) shows audit events such as sign-ins, task changes, and role changes made through the API. Setting the first administrator directly in the database bypasses the application audit trail. Use a change made through the panel to demonstrate an audit event.
 
 ## 4. Troubleshoot local problems
 
@@ -81,15 +58,7 @@ bash scripts/smoke-test.sh http://localhost:3000
 | The activation link opens the wrong address | Compare the frontend URL with `APP_BASE_URL`. The default local address is `http://localhost:3000`. |
 | The administrator panel is missing | Check that the account is active, the SQL command reported `UPDATE 1`, and you signed in again after the role change. |
 
-## 5. Verification results
-
-| Area | Results from November 27, 2026 |
-| --- | --- |
-| Docker Compose | A fresh database started, Alembic migrations completed, and the smoke test passed through Nginx. The test ran on separate ports because the default instance was already running. |
-| Local application | HTTP checks covered registration, Mailpit, activation, sign-in, task creation and completion, local administrator setup, editing through the administrator API, audit, deletion, and sign-out. All 42 backend tests passed against PostgreSQL. |
-| Public GKE deployment | The HTTPS smoke test passed on its first attempt for both the home page and `/health`. [GitHub Actions runs](https://github.com/greeegoryy/task-calendar/actions) |
-
-## 6. Run the iPhone build
+## 5. Run the iPhone build
 
 The repository includes an iPhone target built with Capacitor 8. Build and sign it on a Mac with Node.js 22 or later, Xcode 26 or later, and the Xcode command line tools. The project uses Swift Package Manager and targets iOS 15 or later. [Capacitor 8 setup](https://capacitorjs.com/docs/v8/getting-started/environment-setup)
 
@@ -102,6 +71,6 @@ npm run ios:open
 
 In Xcode, open the **App** target, select your Apple development team under **Signing & Capabilities**, and choose your iPhone as the run destination. The initial bundle identifier is `com.greeegoryy.dailyflow`. If your team requires a different identifier, update it in both the Xcode target and [the Capacitor configuration](../frontend/capacitor.config.ts). Repeat `npm run ios:sync` after changing the frontend.
 
-The iPhone build uses the Planoriva HTTPS API. Deploy the [backend manifest](../infrastructure/kubernetes/backend.yaml) with `capacitor://localhost` in the allowed origins before testing sign-in or task changes against that environment. For a staging build, set `VITE_IOS_API_ORIGIN` to the staging HTTPS origin when running `npm run ios:sync`. The staging activation links must use that origin too.
+The iPhone build uses the Planoriva HTTPS API. Check that the [deployed backend](devops.md#from-commit-to-deployment) includes `capacitor://localhost` in the allowed origins before testing sign-in or task changes against that environment. For a staging build, set `VITE_IOS_API_ORIGIN` to the staging HTTPS origin when running `npm run ios:sync`. The staging activation links must use that origin too.
 
 On the phone, test sign-in, relaunch the app to check session persistence, then create, edit, and delete a test task. For a new account, copy the activation link from the email and tap **Mam link aktywacyjny** (I have an activation link) in the app. A successful Xcode device run is the first milestone. TestFlight and App Store submission require their own signing and release steps.

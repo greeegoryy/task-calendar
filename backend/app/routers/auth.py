@@ -1,6 +1,4 @@
-
 import logging
-import os
 import smtplib
 
 from datetime import datetime, timezone
@@ -10,6 +8,7 @@ from fastapi import (
     Cookie,
     Depends,
     HTTPException,
+    Request,
     Response,
 )
 from sqlalchemy import select
@@ -18,13 +17,10 @@ from sqlalchemy.orm import Session
 
 from app.account_deletion import remove_account_data
 from app.admin_auth import has_other_active_admin, lock_admin_roles
-from app.activation import (
-    generate_activation_token,
-    get_activation_expiry,
-    hash_activation_token,
-)
+from app.config import COOKIE_SECURE
 from app.database import get_db
 from app.email_service import send_activation_email
+from app.language import request_language
 from app.models.activation_token import ActivationToken
 from app.models.audit_log import AuditLog
 from app.models.user import User
@@ -41,12 +37,7 @@ from app.schemas.auth import (
 )
 from app.security import hash_password, verify_password
 from app.session_auth import SESSION_COOKIE_NAME, get_current_user
-from app.session_security import (
-    SESSION_TTL,
-    generate_session_token,
-    get_session_expiry,
-    hash_session_token,
-)
+from app.tokens import ACTIVATION_TTL, SESSION_TTL, generate_token, hash_token
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +51,6 @@ REGISTER_MESSAGE = (
 LOGIN_ERROR = "Invalid email or password."
 
 
-# =========================
-# REGISTRATION
-# =========================
-
 @router.post(
     "/register",
     response_model=RegisterResponse,
@@ -71,6 +58,7 @@ LOGIN_ERROR = "Invalid email or password."
 )
 def register(
     payload: RegisterInput,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     email = str(payload.email).strip().lower()
@@ -94,7 +82,7 @@ def register(
         is_admin=False,
     )
 
-    token = generate_activation_token()
+    token = generate_token()
 
     try:
         db.add(user)
@@ -102,8 +90,8 @@ def register(
 
         activation_token = ActivationToken(
             user_id=user.id,
-            token_hash=hash_activation_token(token),
-            expires_at=get_activation_expiry(),
+            token_hash=hash_token(token),
+            expires_at=datetime.now(timezone.utc) + ACTIVATION_TTL,
         )
 
         db.add(activation_token)
@@ -117,6 +105,7 @@ def register(
         send_activation_email(
             recipient_email=email,
             activation_token=token,
+            language=request_language(request),
         )
         logger.info(
             "Activation email accepted by SMTP server."
@@ -130,10 +119,6 @@ def register(
     return RegisterResponse(message=REGISTER_MESSAGE)
 
 
-# =========================
-# ACCOUNT ACTIVATION
-# =========================
-
 @router.post(
     "/activate",
     response_model=ActivateAccountResponse,
@@ -142,7 +127,7 @@ def activate_account(
     payload: ActivateAccountInput,
     db: Session = Depends(get_db),
 ):
-    token_hash = hash_activation_token(payload.token)
+    token_hash = hash_token(payload.token)
 
     activation_token = db.scalar(
         select(ActivationToken)
@@ -190,10 +175,6 @@ def activate_account(
     )
 
 
-# =========================
-# LOGIN + AUDIT
-# =========================
-
 @router.post(
     "/login",
     response_model=LoginResponse,
@@ -213,27 +194,19 @@ def login(
         user is None
         or not user.is_active
         or user.password_hash is None
+        or not verify_password(payload.password, user.password_hash)
     ):
         raise HTTPException(
             status_code=401,
             detail=LOGIN_ERROR,
         )
 
-    if not verify_password(
-        payload.password,
-        user.password_hash,
-    ):
-        raise HTTPException(
-            status_code=401,
-            detail=LOGIN_ERROR,
-        )
-
-    session_token = generate_session_token()
+    session_token = generate_token()
 
     session = UserSession(
         user_id=user.id,
-        token_hash=hash_session_token(session_token),
-        expires_at=get_session_expiry(),
+        token_hash=hash_token(session_token),
+        expires_at=datetime.now(timezone.utc) + SESSION_TTL,
     )
 
     db.add(session)
@@ -256,16 +229,11 @@ def login(
     # Session and audit event are saved atomically.
     db.commit()
 
-    cookie_secure = os.getenv(
-        "COOKIE_SECURE",
-        "true",
-    ).lower() == "true"
-
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=session_token,
         httponly=True,
-        secure=cookie_secure,
+        secure=COOKIE_SECURE,
         samesite="lax",
         max_age=int(SESSION_TTL.total_seconds()),
         path="/",
@@ -275,10 +243,6 @@ def login(
         message="Logged in successfully."
     )
 
-
-# =========================
-# CURRENT USER
-# =========================
 
 @router.get(
     "/me",
@@ -326,18 +290,11 @@ def clear_session_cookie(response: Response) -> None:
     response.delete_cookie(
         key=SESSION_COOKIE_NAME,
         path="/",
-        secure=os.getenv(
-            "COOKIE_SECURE",
-            "true",
-        ).lower() == "true",
+        secure=COOKIE_SECURE,
         httponly=True,
         samesite="lax",
     )
 
-
-# =========================
-# LOGOUT + AUDIT
-# =========================
 
 @router.post("/logout")
 def logout(
@@ -346,7 +303,7 @@ def logout(
     db: Session = Depends(get_db),
 ):
     if dailyflow_session:
-        token_hash = hash_session_token(dailyflow_session)
+        token_hash = hash_token(dailyflow_session)
 
         session = db.scalar(
             select(UserSession)

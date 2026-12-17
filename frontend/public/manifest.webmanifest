@@ -2,7 +2,6 @@
   "id": "/",
   "name": "Planoriva",
   "short_name": "Planoriva",
-  "lang": "pl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

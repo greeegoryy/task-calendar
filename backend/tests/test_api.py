@@ -134,3 +134,36 @@ def test_csrf_protection():
     )
 
     assert response.status_code == 403
+
+
+def test_database_outage_only_fails_readiness(monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    engine = MagicMock()
+    engine.connect.side_effect = OperationalError(None, None, Exception("private"))
+    monkeypatch.setattr(main, "engine", engine)
+
+    assert client.get("/live").status_code == 200
+    engine.connect.assert_not_called()
+    response = client.get("/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
+
+
+@pytest.mark.parametrize(("country", "locale", "expected"), [
+    ("PL", "en-US", "pl"),
+    ("DE", "pl-PL", "en"),
+    ("US", "en-PL", "en"),
+    ("", "pl-PL, en;q=0.8", "pl"),
+    ("", "en-PL", "pl"),
+    ("", "pl-GB", "en"),
+    ("", "en-Latn-PL", "pl"),
+    ("", "pl", "pl"),
+    ("", "", "en"),
+])
+def test_language(country, locale, expected):
+    response = client.get("/api/language", headers={
+        "X-Client-Region": country, "Accept-Language": locale
+    })
+    assert response.json() == {"language": expected}
+    assert response.headers["cache-control"] == "no-store"

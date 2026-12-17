@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from fastapi import Cookie, Depends, HTTPException
@@ -8,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.models.user_session import UserSession
-from app.session_security import hash_session_token
+from app.tokens import hash_token
 
 
 SESSION_COOKIE_NAME = "dailyflow_session"
@@ -29,7 +28,7 @@ def get_current_user(
             detail="Not authenticated.",
         )
 
-    token_hash = hash_session_token(dailyflow_session)
+    token_hash = hash_token(dailyflow_session)
 
     session = db.scalar(
         select(UserSession).where(

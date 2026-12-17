@@ -1,13 +1,10 @@
-
 name: Task Calendar CD
 
 on:
   workflow_run:
     workflows: ["Task Calendar CI"]
-    types:
-      - completed
-    branches:
-      - main
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -20,187 +17,71 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to GKE
-
     if: >-
-      ${{
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository
-      }}
-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      NAMESPACE: task-calendar
+      RELEASE: ${{ github.workspace }}/release
 
     steps:
-      # Checkout the exact commit that passed CI
-      - name: Checkout deployment configuration
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ env.SHA }}
           persist-credentials: false
 
-      # Prevent deployment of an outdated commit
       - name: Verify commit is current main
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          EXPECTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          set -euo pipefail
-
-          CURRENT_SHA=$(gh api "repos/${GH_REPO}/branches/main" \
-            --jq '.commit.sha')
-
-          echo "CI commit: $EXPECTED_SHA"
-          echo "Current main: $CURRENT_SHA"
-
-          if [ "$EXPECTED_SHA" != "$CURRENT_SHA" ]; then
-            echo "Skipping deployment: a newer commit exists on main."
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" != "$SHA" ]]; then
+            echo "Refusing to deploy an outdated commit."
             exit 1
           fi
 
-          echo "Commit verified. Continuing deployment."
+      - uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
+      - name: Render release
+        run: bash scripts/render-release.sh "$GITHUB_REPOSITORY" "$SHA" "$RELEASE"
 
-      # Authenticate using Workload Identity Federation
-      - name: Authenticate to Google Cloud
-        uses: google-github-actions/auth@v3
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
           workload_identity_provider: projects/1010306594671/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
           service_account: github-actions-deployer@task-calendar-515012.iam.gserviceaccount.com
 
-      # Connect to the GKE cluster
-      - name: Get GKE credentials
-        uses: google-github-actions/get-gke-credentials@v3
+      - uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3
         with:
           cluster_name: task-calendar-gke
           location: europe-west3-a
           project_id: task-calendar-515012
 
-      # Install kubectl
-      - name: Install kubectl
-        uses: azure/setup-kubectl@v4
-
-      # Verify cluster and existing deployments
-      - name: Verify deployment target
+      - name: Validate deployments before migration
         run: |
-          set -euo pipefail
+          kubectl -n "$NAMESPACE" get deployments backend frontend
+          kubectl -n "$NAMESPACE" apply --dry-run=server -f "$RELEASE/backend.yaml" -f "$RELEASE/frontend.yaml"
 
-          kubectl config current-context
-          kubectl -n task-calendar get deployments backend frontend
-
-      # Run database migrations before deploying backend
       - name: Run database migrations
-        env:
-          BACKEND_IMAGE: ghcr.io/greeegoryy/task-calendar-backend:${{ github.event.workflow_run.head_sha }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
+        shell: bash
         run: |
-          set -euo pipefail
-
-          JOB_NAME="alembic-migration-${RUN_ID}-${RUN_ATTEMPT}"
-
-          echo "Migration Job: ${JOB_NAME}"
-          echo "Backend image: ${BACKEND_IMAGE}"
-
-          sed \
-            -e "s/name: alembic-migration$/name: ${JOB_NAME}/" \
-            -e "s|BACKEND_IMAGE_PLACEHOLDER|${BACKEND_IMAGE}|g" \
-            infrastructure/kubernetes/alembic-migration-job.yaml \
-            > /tmp/alembic-migration-job.yaml
-
-          kubectl -n task-calendar create \
-            -f /tmp/alembic-migration-job.yaml
-
-          if ! kubectl -n task-calendar wait \
-            --for=condition=complete \
-            "job/${JOB_NAME}" \
-            --timeout=360s; then
-
-            echo "Database migration failed or timed out."
-
-            kubectl -n task-calendar describe \
-              "job/${JOB_NAME}" || true
-
-            kubectl -n task-calendar logs \
-              "job/${JOB_NAME}" \
-              --all-containers=true \
-              --tail=100 || true
-
+          job=$(kubectl -n "$NAMESPACE" create -f "$RELEASE/migration.yaml" -o name)
+          if ! kubectl -n "$NAMESPACE" wait --for=condition=complete "$job" --timeout=360s; then
+            kubectl -n "$NAMESPACE" describe "$job" || true
+            kubectl -n "$NAMESPACE" logs "$job" --tail=100 || true
             exit 1
           fi
+          kubectl -n "$NAMESPACE" logs "$job"
 
-          echo "Database migrations completed successfully."
-
-          kubectl -n task-calendar logs \
-            "job/${JOB_NAME}" \
-            --all-containers=true
-
-      # Render and deploy backend manifest using tested image
-      - name: Deploy backend
-        env:
-          BACKEND_IMAGE: ghcr.io/greeegoryy/task-calendar-backend:${{ github.event.workflow_run.head_sha }}
+      - name: Deploy API, then frontend
         run: |
-          set -euo pipefail
-
-          echo "Preparing backend manifest."
-          echo "Backend image: ${BACKEND_IMAGE}"
-
-          sed \
-            "s|image: ghcr.io/greeegoryy/task-calendar-backend:latest|image: ${BACKEND_IMAGE}|" \
-            infrastructure/kubernetes/backend.yaml \
-            > /tmp/backend.yaml
-
-          # Verify that the expected image was inserted
-          grep -Fq "image: ${BACKEND_IMAGE}" /tmp/backend.yaml
-
-          # Validate the generated manifest
-          kubectl apply --dry-run=client \
-            -f /tmp/backend.yaml
-
-          # Apply configuration and tested image together
-          kubectl apply \
-            -f /tmp/backend.yaml
-
-          # Wait for the backend to become healthy
-          kubectl -n task-calendar rollout status \
-            deployment/backend \
-            --timeout=180s
-
-      # Deploy frontend
-      - name: Deploy frontend
-        env:
-          IMAGE: ghcr.io/greeegoryy/task-calendar-frontend:${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-
-          kubectl -n task-calendar set image \
-            deployment/frontend \
-            frontend="${IMAGE}"
-
-          kubectl -n task-calendar rollout status \
-            deployment/frontend \
-            --timeout=180s
-
-      # Verify final deployment state
-      - name: Verify deployments
-        run: |
-          set -euo pipefail
-
-          kubectl -n task-calendar get deployments backend frontend
-          kubectl -n task-calendar get pods
-
-          echo "Backend image:"
-          kubectl -n task-calendar get deployment backend \
-            -o jsonpath='{.spec.template.spec.containers[0].image}'
-
-          echo ""
-          echo "Frontend image:"
-          kubectl -n task-calendar get deployment frontend \
-            -o jsonpath='{.spec.template.spec.containers[0].image}'
-
-          echo ""
+          for app in backend frontend; do
+            kubectl -n "$NAMESPACE" apply -f "$RELEASE/$app.yaml"
+            kubectl -n "$NAMESPACE" rollout status "deployment/$app" --timeout=180s
+          done
+          kubectl -n "$NAMESPACE" get deployments backend frontend -o wide
 
       - name: Smoke test through public HTTPS
-        env:
-          APP_URL: https://dailyflow-app.duckdns.org
-        run: bash scripts/smoke-test.sh "$APP_URL"
+        run: bash scripts/smoke-test.sh https://dailyflow-app.duckdns.org

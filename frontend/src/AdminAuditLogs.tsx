@@ -1,7 +1,8 @@
+import { language, t } from './language';
 import { useCallback, useEffect, useState } from 'react';
 
 import { apiRequest, ApiError } from './api';
-
+import Pagination, { PAGE_SIZE } from './Pagination';
 
 type AuditLog = {
   id: string;
@@ -25,43 +26,30 @@ type AdminAuditLogsProps = {
   onSessionExpired: () => void;
 };
 
-const PAGE_SIZE = 20;
-
-
-// =========================
-// FORMAT DATE
-// =========================
-
 function formatDate(value: string): string {
-  return new Date(value).toLocaleString('pl-PL', {
+  return new Date(value).toLocaleString(language === 'pl' ? 'pl-PL' : 'en-GB', {
     dateStyle: 'short',
     timeStyle: 'medium'
   });
 }
 
-
-// =========================
-// ACTION LABELS
-// =========================
-
 const ACTION_LABELS: Record<string, string> = {
-  USER_REGISTERED: 'Rejestracja użytkownika',
-  USER_ACTIVATED: 'Aktywacja konta',
-  LOGIN_SUCCESS: 'Udane logowanie',
-  LOGIN_FAILED: 'Nieudane logowanie',
-  LOGOUT: 'Wylogowanie',
-  PASSWORD_RESET_REQUESTED: 'Żądanie resetu hasła',
-  PASSWORD_RESET: 'Reset hasła',
-  TASK_CREATED: 'Utworzenie zadania',
-  TASK_UPDATED: 'Edycja zadania',
-  TASK_DELETED: 'Usunięcie zadania',
-  ADMIN_TASK_UPDATED: 'Edycja zadania przez admina',
-  ADMIN_TASK_DELETED: 'Usunięcie zadania przez admina',
-  ADMIN_USER_DELETED: 'Usunięcie konta przez admina',
-  ADMIN_ROLE_GRANTED: 'Nadanie uprawnień administratora',
-  ADMIN_ROLE_REVOKED: 'Odebranie uprawnień administratora'
+  USER_REGISTERED: t("User registration"),
+  USER_ACTIVATED: t("Account activation"),
+  LOGIN_SUCCESS: t("Successful sign-in"),
+  LOGIN_FAILED: t("Failed sign-in"),
+  LOGOUT: t("Sign-out"),
+  PASSWORD_RESET_REQUESTED: t("Password reset requested"),
+  PASSWORD_RESET: t("Password reset"),
+  TASK_CREATED: t("Task created"),
+  TASK_UPDATED: t("Task edited"),
+  TASK_DELETED: t("Task deleted"),
+  ADMIN_TASK_UPDATED: t("Task edited by administrator"),
+  ADMIN_TASK_DELETED: t("Task deleted by administrator"),
+  ADMIN_USER_DELETED: t("Account deleted by administrator"),
+  ADMIN_ROLE_GRANTED: t("Administrator access granted"),
+  ADMIN_ROLE_REVOKED: t("Administrator access revoked")
 };
-
 
 function actionClass(action: string): string {
   if (
@@ -88,11 +76,6 @@ function actionClass(action: string): string {
   return 'admin-audit-action';
 }
 
-
-// =========================
-// MAIN COMPONENT
-// =========================
-
 export default function AdminAuditLogs({
   onSessionExpired
 }: AdminAuditLogsProps) {
@@ -108,11 +91,6 @@ export default function AdminAuditLogs({
     useState<AuditLog | null>(null);
 
   const [refreshKey, setRefreshKey] = useState(0);
-
-
-  // =========================
-  // LOAD AUDIT LOGS
-  // =========================
 
   const loadLogs = useCallback(async (
     signal: AbortSignal
@@ -153,7 +131,6 @@ export default function AdminAuditLogs({
 
       setLogs(data.items);
       setTotal(data.total);
-
     } catch (err) {
 
       if (signal.aborted) {
@@ -172,26 +149,22 @@ export default function AdminAuditLogs({
 
         if (err.status === 403) {
           setError(
-            'Nie masz uprawnień administratora.'
+            t("You don't have administrator access.")
           );
           return;
         }
       }
 
       setError(
-        'Nie udało się pobrać historii aktywności.'
+        t("Could not load the activity log.")
       );
-
     } finally {
 
       if (!signal.aborted) {
         setLoading(false);
       }
-
     }
-
   }, [offset, onSessionExpired]);
-
 
   useEffect(() => {
 
@@ -200,38 +173,17 @@ export default function AdminAuditLogs({
     void loadLogs(controller.signal);
 
     return () => controller.abort();
-
   }, [loadLogs, refreshKey]);
 
-
-  const currentPage =
-    Math.floor(offset / PAGE_SIZE) + 1;
-
-  const totalPages =
-    Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-
-  // =========================
-  // COMPONENT UI
-  // =========================
-
   return (
-
     <div className="admin-audit-logs">
-
       <div className="admin-section-header">
-
         <div>
-
-          <h2>Historia aktywności</h2>
-
+          <h2>{t("Activity log")}</h2>
           <p>
-            Monitoruj zdarzenia i operacje wykonywane
-            przez użytkowników Planoriva.
+            {t("Review events and actions by Planoriva users.")}
           </p>
-
         </div>
-
         <button
           type="button"
           disabled={loading}
@@ -239,87 +191,59 @@ export default function AdminAuditLogs({
             setRefreshKey(previous => previous + 1)
           }
         >
-          Odśwież
+          {t("Refresh")}
         </button>
-
       </div>
-
 
       {/* STATISTICS */}
 
       <div className="admin-stats-grid">
-
         <div className="admin-stat-card">
-
-          <span>Zarejestrowane zdarzenia</span>
-
+          <span>{t("Recorded events")}</span>
           <strong>{total}</strong>
-
         </div>
-
       </div>
-
 
       {/* ERROR MESSAGE */}
 
       {error && (
-
         <div className="error" role="alert">
           {error}
         </div>
-
       )}
-
 
       {/* AUDIT LOG TABLE */}
 
       {loading ? (
-
-        <p>Ładowanie historii aktywności...</p>
-
+        <p>{t("Loading activity log…")}</p>
       ) : (
-
         <div className="admin-table-wrapper">
-
           <table className="admin-table">
-
             <thead>
-
               <tr>
-                <th>Data i godzina</th>
-                <th>Użytkownik</th>
-                <th>Operacja</th>
-                <th>Zasób</th>
-                <th>Szczegóły</th>
+                <th>{t("Date and time")}</th>
+                <th>{t("User")}</th>
+                <th>{t("Action")}</th>
+                <th>{t("Resource")}</th>
+                <th>{t("Details")}</th>
               </tr>
-
             </thead>
-
             <tbody>
 
               {logs.map(log => (
-
                 <tr key={log.id}>
-
                   <td>
                     {formatDate(log.created_at)}
                   </td>
-
-
                   <td>
-
                     <div className="admin-user-name">
                       {
                         log.user_email ??
-                        'Nieznany użytkownik'
+                        t("Unknown user")
                       }
                     </div>
-
                   </td>
-
-
                   <td>
-
                     <span
                       className={actionClass(log.action)}
                     >
@@ -328,113 +252,40 @@ export default function AdminAuditLogs({
                         log.action
                       }
                     </span>
-
                     <div className="admin-audit-code">
                       {log.action}
                     </div>
-
                   </td>
-
-
                   <td>
                     {log.resource_type ?? '—'}
                   </td>
-
-
                   <td>
-
                     <button
                       type="button"
                       onClick={() => setSelectedLog(log)}
                     >
-                      Szczegóły
+                      {t("Details")}
                     </button>
-
                   </td>
-
                 </tr>
-
               ))}
 
-
               {logs.length === 0 && (
-
                 <tr>
-
                   <td colSpan={5}>
-                    Brak zdarzeń do wyświetlenia.
+                    {t("No events to display.")}
                   </td>
-
                 </tr>
-
               )}
-
             </tbody>
-
           </table>
-
         </div>
-
       )}
 
-
-      {/* PAGINATION */}
-
-      <div className="admin-pagination">
-
-        <span>
-
-          Wyświetlanie {total === 0 ? 0 : offset + 1}
-          –{Math.min(offset + logs.length, total)}
-          {' '}z {total} zdarzeń
-
-        </span>
-
-
-        <div className="admin-pagination-buttons">
-
-          <button
-            type="button"
-            disabled={offset === 0 || loading}
-            onClick={() =>
-              setOffset(previous =>
-                Math.max(0, previous - PAGE_SIZE)
-              )
-            }
-          >
-            ← Poprzednia
-          </button>
-
-
-          <span>
-            {currentPage} / {totalPages}
-          </span>
-
-
-          <button
-            type="button"
-            disabled={
-              offset + PAGE_SIZE >= total ||
-              loading
-            }
-            onClick={() =>
-              setOffset(previous =>
-                previous + PAGE_SIZE
-              )
-            }
-          >
-            Następna →
-          </button>
-
-        </div>
-
-      </div>
-
-
-      {/* AUDIT DETAILS MODAL */}
+      <Pagination offset={offset} total={total} count={logs.length}
+        disabled={loading} onChange={setOffset} />
 
       {selectedLog && (
-
         <div
           className="overlay"
           onMouseDown={event => {
@@ -442,116 +293,70 @@ export default function AdminAuditLogs({
             if (event.target === event.currentTarget) {
               setSelectedLog(null);
             }
-
           }}
         >
-
           <section
             className="modal admin-audit-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="Szczegóły zdarzenia"
+            aria-label={t("Event details")}
           >
-
             <div className="modalhead">
-
-              <h2>Szczegóły zdarzenia</h2>
-
+              <h2>{t("Event details")}</h2>
               <button
                 type="button"
                 className="close"
-                aria-label="Zamknij"
+                aria-label={t("Close")}
                 onClick={() => setSelectedLog(null)}
               >
                 ×
               </button>
-
             </div>
-
-
             <div className="admin-audit-details">
-
               <div>
-
-                <strong>Identyfikator zdarzenia</strong>
-
+                <strong>{t("Event ID")}</strong>
                 <span>
                   {selectedLog.id}
                 </span>
-
               </div>
-
-
               <div>
-
-                <strong>Data i godzina</strong>
-
+                <strong>{t("Date and time")}</strong>
                 <span>
                   {formatDate(selectedLog.created_at)}
                 </span>
-
               </div>
-
-
               <div>
-
-                <strong>Użytkownik</strong>
-
+                <strong>{t("User")}</strong>
                 <span>
                   {selectedLog.user_email ?? '—'}
                 </span>
-
               </div>
-
-
               <div>
-
-                <strong>Identyfikator użytkownika</strong>
-
+                <strong>{t("User ID")}</strong>
                 <span>
                   {selectedLog.user_id ?? '—'}
                 </span>
-
               </div>
-
-
               <div>
-
-                <strong>Operacja</strong>
-
+                <strong>{t("Action")}</strong>
                 <span>
                   {selectedLog.action}
                 </span>
-
               </div>
-
-
               <div>
-
-                <strong>Typ zasobu</strong>
-
+                <strong>{t("Resource type")}</strong>
                 <span>
                   {selectedLog.resource_type ?? '—'}
                 </span>
-
               </div>
-
-
               <div>
-
-                <strong>Identyfikator zasobu</strong>
-
+                <strong>{t("Resource ID")}</strong>
                 <span>
                   {selectedLog.resource_id ?? '—'}
                 </span>
-
               </div>
-
             </div>
-
-
-            <h3>Dodatkowe informacje</h3>
-
+            <h3>{t("Additional information")}</h3>
             <pre className="admin-audit-json">
 
               {selectedLog.details
@@ -560,32 +365,21 @@ export default function AdminAuditLogs({
                     null,
                     2
                   )
-                : 'Brak dodatkowych informacji.'}
-
+                : t("No additional information.")}
             </pre>
-
-
             <div className="actions">
-
               <span />
-
               <button
                 type="button"
                 onClick={() => setSelectedLog(null)}
               >
-                Zamknij
+                {t("Close")}
               </button>
-
             </div>
-
           </section>
-
         </div>
-
       )}
-
     </div>
-
   );
 
 }

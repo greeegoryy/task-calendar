@@ -224,3 +224,36 @@ def test_unauthenticated_access():
         response = client.get("/api/tasks")
 
     assert response.status_code == 401
+
+
+def test_activation_language_and_single_use_token(test_db_engine, monkeypatch):
+    from unittest.mock import MagicMock
+    from uuid import uuid4
+
+    from app import email_service
+    from app.main import app
+
+    smtp = MagicMock()
+    monkeypatch.setattr(email_service.smtplib, "SMTP", smtp)
+    with TestClient(app, base_url="https://testserver") as client:
+        client.headers.update({"Origin": "http://localhost:3000"})
+        for country, locale, subject in [
+            ("PL", "en-US", "Planoriva – aktywuj konto"),
+            ("GB", "pl-PL", "Planoriva - Activate your account"),
+        ]:
+            client.headers.update({"X-Client-Region": country, "Accept-Language": locale})
+            email = f"signup-{uuid4().hex}@example.com"
+            password = "local-test-password"
+            result = client.post("/api/auth/register", json={"first_name": "Ada", "email": email})
+            assert result.status_code == 202
+            message = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+            assert message["Subject"] == subject
+            assert message["To"] == email
+            token = message.get_content().split("?token=")[1].split()[0]
+            activation = {"token": token, "password": password}
+            assert client.post("/api/auth/activate", json=activation).status_code == 200
+            assert client.post("/api/auth/activate", json=activation).status_code == 400
+            login = client.post("/api/auth/login", json={"email": email, "password": password})
+            assert login.status_code == 200
+            assert client.get("/api/auth/me").json()["email"] == email
+            assert client.request("DELETE", "/api/auth/me", json={"password": password}).status_code == 204

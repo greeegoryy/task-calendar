@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,39 +11,26 @@ from app.models.user import User
 from app.schemas.task import TaskInput, TaskOut
 from app.session_auth import get_current_user
 
-
-router = APIRouter(
-    prefix="/api/tasks",
-    tags=["tasks"],
-)
+router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 
-# =========================
-# AUDIT HELPER
-# =========================
+def owned_task(db: Session, user_id: UUID, task_id: UUID, *, lock: bool = False) -> Task:
+    query = select(Task).where(Task.id == task_id, Task.user_id == user_id)
+    task = db.scalar(query.with_for_update() if lock else query)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
 
-def add_task_audit(
-    db: Session,
-    user_id: UUID,
-    action: str,
-    task_id: UUID,
-):
-    audit_log = AuditLog(
-        user_id=user_id,
+
+def add_task_audit(db: Session, task: Task, action: str) -> None:
+    db.add(AuditLog(
+        user_id=task.user_id,
         action=action,
         resource_type="task",
-        resource_id=task_id,
-        details={
-            "result": "success",
-        },
-    )
+        resource_id=task.id,
+        details={"result": "success"},
+    ))
 
-    db.add(audit_log)
-
-
-# =========================
-# LIST TASKS
-# =========================
 
 @router.get("", response_model=list[TaskOut])
 def list_tasks(
@@ -52,15 +38,9 @@ def list_tasks(
     db: Session = Depends(get_db),
 ):
     return db.scalars(
-        select(Task)
-        .where(Task.user_id == current_user.id)
-        .order_by(Task.start)
+        select(Task).where(Task.user_id == current_user.id).order_by(Task.start)
     ).all()
 
-
-# =========================
-# CREATE TASK
-# =========================
 
 @router.post("", response_model=TaskOut, status_code=201)
 def create_task(
@@ -68,33 +48,13 @@ def create_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    task = Task(
-        **payload.model_dump(),
-        user_id=current_user.id,
-    )
-
+    task = Task(**payload.model_dump(), user_id=current_user.id)
     db.add(task)
-
-    # Generate the task UUID before creating the audit event.
-    db.flush()
-
-    add_task_audit(
-        db=db,
-        user_id=current_user.id,
-        action="TASK_CREATED",
-        task_id=task.id,
-    )
-
-    # Task and audit event are committed together.
+    db.flush()  # Generate the task ID before recording the event.
+    add_task_audit(db, task, "TASK_CREATED")
     db.commit()
-    db.refresh(task)
-
     return task
 
-
-# =========================
-# GET TASK
-# =========================
 
 @router.get("/{task_id}", response_model=TaskOut)
 def get_task(
@@ -102,25 +62,8 @@ def get_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    task = db.scalar(
-        select(Task).where(
-            Task.id == task_id,
-            Task.user_id == current_user.id,
-        )
-    )
+    return owned_task(db, current_user.id, task_id)
 
-    if task is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Task not found",
-        )
-
-    return task
-
-
-# =========================
-# UPDATE TASK
-# =========================
 
 @router.put("/{task_id}", response_model=TaskOut)
 def update_task(
@@ -129,41 +72,13 @@ def update_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    task = db.scalar(
-        select(Task)
-        .where(
-            Task.id == task_id,
-            Task.user_id == current_user.id,
-        )
-        .with_for_update()
-    )
-
-    if task is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Task not found",
-        )
-
+    task = owned_task(db, current_user.id, task_id, lock=True)
     for key, value in payload.model_dump().items():
         setattr(task, key, value)
-
-    add_task_audit(
-        db=db,
-        user_id=current_user.id,
-        action="TASK_UPDATED",
-        task_id=task.id,
-    )
-
-    # Task update and audit event are committed together.
+    add_task_audit(db, task, "TASK_UPDATED")
     db.commit()
-    db.refresh(task)
-
     return task
 
-
-# =========================
-# DELETE TASK
-# =========================
 
 @router.delete("/{task_id}", status_code=204)
 def delete_task(
@@ -171,29 +86,7 @@ def delete_task(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    task = db.scalar(
-        select(Task)
-        .where(
-            Task.id == task_id,
-            Task.user_id == current_user.id,
-        )
-        .with_for_update()
-    )
-
-    if task is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Task not found",
-        )
-
-    add_task_audit(
-        db=db,
-        user_id=current_user.id,
-        action="TASK_DELETED",
-        task_id=task.id,
-    )
-
+    task = owned_task(db, current_user.id, task_id, lock=True)
+    add_task_audit(db, task, "TASK_DELETED")
     db.delete(task)
-
-    # Task deletion and audit event are committed together.
     db.commit()

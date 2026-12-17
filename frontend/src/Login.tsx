@@ -1,6 +1,6 @@
-
-import { useState } from 'react';
-import type { FormEvent } from 'react';
+import { t } from './language';
+import { useState, type FormEvent } from 'react';
+import AuthLayout from './AuthLayout';
 
 import { apiRequest, ApiError } from './api';
 
@@ -8,10 +8,6 @@ type LoginProps = {
   onLoginSuccess: () => void;
   onRegisterClick: () => void;
   onActivateClick?: () => void;
-};
-
-type LoginResponse = {
-  message: string;
 };
 
 export default function Login({
@@ -32,7 +28,7 @@ export default function Login({
     setError('');
 
     try {
-      await apiRequest<LoginResponse>('/auth/login', {
+      await apiRequest('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password })
       });
@@ -42,14 +38,14 @@ export default function Login({
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          setError('Nieprawidłowy email lub hasło.');
+          setError(t("Incorrect email or password."));
         } else if (err.status === 403) {
-          setError('Żądanie zostało odrzucone.');
+          setError(t("The request was rejected."));
         } else {
-          setError('Nie udało się zalogować. Spróbuj ponownie.');
+          setError(t("Could not sign in. Please try again."));
         }
       } else {
-        setError('Nie można połączyć się z serwerem.');
+        setError(t("Could not connect to the server."));
       }
     } finally {
       setLoading(false);
@@ -57,131 +53,61 @@ export default function Login({
   };
 
   return (
-    <div className="auth-page">
-      <aside className="auth-hero">
-        <div className="auth-brand">
-          <span className="auth-brand-icon">✓</span>
-          <span>Planoriva</span>
-        </div>
+    <AuthLayout>
+      <div className="auth-card-header">
+        <h2>{t("Sign in to Planoriva")}</h2>
+        <p>{t("Return to your calendar.")}</p>
+      </div>
 
-        <div className="auth-hero-content">
-          <span className="auth-hero-eyebrow">
-            YOUR PERSONAL PRODUCTIVITY SPACE
-          </span>
+      <form onSubmit={handleSubmit} className="auth-form">
+        <label htmlFor="login-email">{t("Email address")}</label>
+        <input
+          id="login-email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={event => setEmail(event.target.value)}
+          placeholder="anna@example.com"
+        />
 
-          <h1>
-            Organize your day.
-            <br />
-            Focus on what matters.
-          </h1>
+        <label htmlFor="login-password">{t("Password")}</label>
+        <input
+          id="login-password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={event => setPassword(event.target.value)}
+          placeholder={t("Enter your password")}
+        />
 
-          <p>
-            Prosty kalendarz z zadaniami, który pomaga Ci
-            lepiej planować, działać i osiągać cele.
-          </p>
-
-          <div className="auth-benefits">
-            <div><span>✓</span> Planowanie zadań w kalendarzu</div>
-            <div><span>✓</span> Śledzenie postępów</div>
-            <div><span>✓</span> Dostęp z każdego urządzenia</div>
+        {error && (
+          <div className="error" role="alert">
+            {error}
           </div>
+        )}
 
-          <div className="auth-preview" aria-hidden="true">
-            <div className="auth-preview-top">
-              <span>My week</span>
-              <span>November 2026</span>
-            </div>
+        <button
+          className="auth-submit"
+          type="submit"
+          disabled={loading}
+        >
+          {loading ? t("Signing in…") : t("Sign in")}
+        </button>
+      </form>
 
-            <div className="auth-preview-grid">
-              {['MON', 'TUE', 'WED', 'THU', 'FRI'].map(day => (
-                <div key={day} className="auth-preview-day">
-                  <span>{day}</span>
-                  <i />
-                  <i />
-                </div>
-              ))}
-            </div>
-
-            <div className="auth-preview-task">
-              <span className="auth-preview-dot" />
-              Stay focused. Make progress.
-            </div>
-          </div>
+      <div className="auth-switch">
+        {t("New to Planoriva?")}
+        <button type="button" onClick={onRegisterClick}>
+          {t("Create account")}
+        </button>
+      </div>
+      {onActivateClick && (
+        <div className="auth-switch">
+          <button type="button" onClick={onActivateClick}>{t("I have an activation link")}</button>
         </div>
-
-        <div className="auth-hero-footer">
-          Plan your day. Own your time.
-        </div>
-      </aside>
-
-      <main className="auth-content">
-        <div className="auth-mobile-brand">Planoriva</div>
-
-        <section className="auth-card">
-          <div className="auth-card-header">
-            <span className="auth-card-eyebrow">WELCOME BACK</span>
-            <h2>Zaloguj się do Planoriva</h2>
-            <p>
-              Witaj ponownie! Zaloguj się na swoje konto,
-              aby kontynuować.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="auth-form">
-            <label htmlFor="login-email">Adres email</label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              placeholder="twoj@email.com"
-            />
-
-            <label htmlFor="login-password">Hasło</label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              placeholder="Wpisz hasło"
-            />
-
-            {error && (
-              <div className="error" role="alert">
-                {error}
-              </div>
-            )}
-
-            <button
-              className="auth-submit"
-              type="submit"
-              disabled={loading}
-            >
-              {loading ? 'Logowanie...' : 'Zaloguj się'}
-            </button>
-          </form>
-
-          <div className="auth-switch">
-            Nie masz jeszcze konta?
-            <button type="button" onClick={onRegisterClick}>
-              Utwórz konto
-            </button>
-          </div>
-          {onActivateClick && (
-            <div className="auth-switch">
-              <button type="button" onClick={onActivateClick}>Mam link aktywacyjny</button>
-            </div>
-          )}
-        </section>
-
-        <div className="auth-content-footer">
-          © Planoriva · Make every day count.
-        </div>
-      </main>
-    </div>
+      )}
+    </AuthLayout>
   );
 }

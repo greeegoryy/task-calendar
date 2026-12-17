@@ -1,11 +1,16 @@
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: frontend
   namespace: task-calendar
 spec:
-  replicas: 1
+  replicas: 2
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app: frontend
@@ -14,11 +19,12 @@ spec:
       labels:
         app: frontend
     spec:
+      automountServiceAccountToken: false
       imagePullSecrets:
         - name: ghcr-secret
       containers:
         - name: frontend
-          image: ghcr.io/greeegoryy/task-calendar-frontend:latest
+          image: ghcr.io/greeegoryy/task-calendar-frontend:replace-before-apply
           imagePullPolicy: Always
           ports:
             - containerPort: 80
@@ -30,21 +36,8 @@ spec:
             periodSeconds: 10
           resources:
             requests:
-              cpu: 50m
+              cpu: 10m
               memory: 64Mi
             limits:
               cpu: 250m
               memory: 256Mi
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: frontend
-  namespace: task-calendar
-spec:
-  type: ClusterIP
-  selector:
-    app: frontend
-  ports:
-    - port: 80
-      targetPort: 80

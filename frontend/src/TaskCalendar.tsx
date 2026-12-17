@@ -1,4 +1,4 @@
-
+import { language, t } from './language';
 import { useCallback, useEffect, useState } from 'react';
 
 import FullCalendar from '@fullcalendar/react';
@@ -16,21 +16,10 @@ import type {
 import type { DateClickArg, EventResizeDoneArg } from '@fullcalendar/interaction';
 
 import { apiRequest, ApiError, isIOS } from './api';
-import { localValue, toLocal } from './dates';
+import { toLocal } from './dates';
+import TaskEditor, { type Task, type TaskInput } from './TaskEditor';
 
-type Task = {
-  id: string;
-  title: string;
-  description: string;
-  start: string;
-  end: string;
-  color: string;
-  completed: boolean;
-};
-
-type Draft = Omit<Task, 'id'> & {
-  id?: string;
-};
+type Draft = TaskInput & { id?: string };
 
 type TaskCalendarProps = {
   onSessionExpired: () => void;
@@ -41,26 +30,15 @@ const slotMinutes = 30;
 
 function blank(
   start = new Date(),
-  end = new Date(Date.now() + 3600000)
+  end = new Date(start.getTime() + 3600000)
 ): Draft {
   return {
     title: '',
     description: '',
-    start: toLocal(start),
-    end: toLocal(end),
+    start: start.toISOString(),
+    end: end.toISOString(),
     color: '#6366f1',
     completed: false
-  };
-}
-
-function payload(draft: Draft) {
-  return {
-    title: draft.title,
-    description: draft.description,
-    start: new Date(draft.start).toISOString(),
-    end: new Date(draft.end).toISOString(),
-    color: draft.color,
-    completed: draft.completed
   };
 }
 
@@ -95,7 +73,9 @@ export default function TaskCalendar({
         return;
       }
 
-      setError(String(err));
+      setError(err instanceof ApiError && err.status === 422
+        ? t("Check the task title and dates.")
+        : t("Could not reach the calendar. Please try again."));
     },
     [onSessionExpired]
   );
@@ -115,6 +95,7 @@ export default function TaskCalendar({
   }, [refresh]);
 
   const createOnCalendar = (start: Date, end: Date) => {
+    setError('');
     setPickedDay(toLocal(start).slice(0, 10));
     setDraft(blank(start, end));
   };
@@ -144,28 +125,13 @@ export default function TaskCalendar({
       return;
     }
 
-    setDraft({
-      ...task,
-      start: localValue(task.start),
-      end: localValue(task.end)
-    });
+    setError('');
+    setDraft(task);
   };
 
-  const save = async () => {
-    if (!draft) {
-      return;
-    }
-
-    if (!draft.title.trim()) {
-      setError('Wpisz tytuł zadania.');
-      return;
-    }
-
-    if (new Date(draft.end) <= new Date(draft.start)) {
-      setError('Koniec musi być później niż początek.');
-      return;
-    }
-
+  const save = async (input: TaskInput) => {
+    if (!draft || saving) return;
+    setError('');
     setSaving(true);
 
     try {
@@ -173,7 +139,7 @@ export default function TaskCalendar({
         '/tasks' + (draft.id ? '/' + draft.id : ''),
         {
           method: draft.id ? 'PUT' : 'POST',
-          body: JSON.stringify(payload(draft))
+          body: JSON.stringify(input)
         }
       );
 
@@ -191,7 +157,7 @@ export default function TaskCalendar({
       return;
     }
 
-    if (!window.confirm('Usunąć zadanie?')) {
+    if (!window.confirm(t("Delete this task?"))) {
       return;
     }
 
@@ -252,30 +218,34 @@ export default function TaskCalendar({
       <header>
         <div>
           <span className="eyebrow">
-            PERSONAL PRODUCTIVITY
+            {t("YOUR CALENDAR")}
           </span>
 
           <h1>Planoriva</h1>
 
           <p>
-            Zaplanuj dzień. Zrealizuj to, co ważne.
+            {t("Plan your day. Focus on what matters.")}
           </p>
         </div>
 
         <button
           className="primary"
-          onClick={() => setDraft(blank())}
+          onClick={() => {
+            setError('');
+            setDraft(blank());
+          }}
         >
-          + Nowe zadanie
+          {t("+ New task")}
         </button>
       </header>
 
-      {error && (
+      {error && !draft && (
         <div className="error" role="alert">
           {error}
 
           <button
             type="button"
+            aria-label={t("Close")}
             onClick={() => setError('')}
           >
             ×
@@ -292,7 +262,7 @@ export default function TaskCalendar({
           ]}
           initialView="dayGridMonth"
           datesSet={({ view }) => setMonthView(view.type === 'dayGridMonth')}
-          locale={plLocale}
+          locale={language === 'pl' ? plLocale : 'en'}
           firstDay={1}
           height={fitMonth ? '100%' : 'auto'}
           views={compact ? {
@@ -320,10 +290,10 @@ export default function TaskCalendar({
             ? { start: '', center: isIOS ? 'dayGridMonth,timeGridDay' : 'dayGridMonth,timeGridWeek,timeGridDay', end: '' }
             : false}
           buttonText={{
-            today: 'Dzisiaj',
-            month: 'Miesiąc',
-            week: 'Tydzień',
-            day: 'Dzień'
+            today: t("Today"),
+            month: t("Month"),
+            week: t("Week"),
+            day: t("Day")
           }}
           events={tasks.map(task => ({
             id: task.id,
@@ -348,149 +318,17 @@ export default function TaskCalendar({
       </main>
 
       {draft && (
-        <div
-          className="overlay"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) {
-              setDraft(null);
-            }
+        <TaskEditor
+          task={draft}
+          saving={saving}
+          error={error}
+          onSave={save}
+          onDelete={draft.id ? remove : undefined}
+          onClose={() => {
+            setDraft(null);
+            setError('');
           }}
-        >
-          <section
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Edycja zadania"
-          >
-            <div className="modalhead">
-              <h2>
-                {draft.id
-                  ? 'Edytuj zadanie'
-                  : 'Nowe zadanie'}
-              </h2>
-
-              <button
-                className="close"
-                onClick={() => setDraft(null)}
-              >
-                ×
-              </button>
-            </div>
-
-            <label>
-              Tytuł
-
-              <input
-                autoFocus
-                maxLength={200}
-                value={draft.title}
-                onChange={event => setDraft({
-                  ...draft,
-                  title: event.target.value
-                })}
-                placeholder="Np. Trening"
-              />
-            </label>
-
-            <label>
-              Opis
-
-              <textarea
-                rows={3}
-                value={draft.description}
-                onChange={event => setDraft({
-                  ...draft,
-                  description: event.target.value
-                })}
-                placeholder="Opcjonalne szczegóły"
-              />
-            </label>
-
-            <div className="fields">
-              <label>
-                Od
-
-                <input
-                  type="datetime-local"
-                  value={draft.start}
-                  onChange={event => setDraft({
-                    ...draft,
-                    start: event.target.value
-                  })}
-                />
-              </label>
-
-              <label>
-                Do
-
-                <input
-                  type="datetime-local"
-                  value={draft.end}
-                  onChange={event => setDraft({
-                    ...draft,
-                    end: event.target.value
-                  })}
-                />
-              </label>
-            </div>
-
-            <div className="fields">
-              <label>
-                Kolor
-
-                <input
-                  type="color"
-                  value={draft.color}
-                  onChange={event => setDraft({
-                    ...draft,
-                    color: event.target.value
-                  })}
-                />
-              </label>
-
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={draft.completed}
-                  onChange={event => setDraft({
-                    ...draft,
-                    completed: event.target.checked
-                  })}
-                />
-
-                Wykonane
-              </label>
-            </div>
-
-            <div className="actions">
-              {draft.id && (
-                <button
-                  className="danger"
-                  disabled={saving}
-                  onClick={remove}
-                >
-                  Usuń
-                </button>
-              )}
-
-              <span />
-
-              <button onClick={() => setDraft(null)}>
-                Anuluj
-              </button>
-
-              <button
-                className="primary"
-                disabled={saving}
-                onClick={save}
-              >
-                {saving
-                  ? 'Zapisywanie...'
-                  : 'Zapisz'}
-              </button>
-            </div>
-          </section>
-        </div>
+        />
       )}
     </div>
   );

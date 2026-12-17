@@ -1,3 +1,4 @@
+import { t } from './language';
 import { useState, type FormEvent } from 'react';
 
 import { apiRequest, ApiError } from './api';
@@ -35,11 +36,11 @@ export default function AccountSettings({
       if (err instanceof ApiError && err.status === 401) {
         onSessionExpired();
       } else if (err instanceof ApiError && err.status === 409) {
-        setError('Przed usunięciem konta nadaj uprawnienia administratora innemu aktywnemu użytkownikowi.');
+        setError(t("Give another active user administrator access before deleting your account."));
       } else {
         setError(err instanceof ApiError && err.status === 403
-          ? 'Nie udało się potwierdzić hasła. Sprawdź hasło i spróbuj ponownie.'
-          : 'Nie udało się usunąć konta. Spróbuj ponownie.');
+          ? t("We couldn't verify your password. Check it and try again.")
+          : t("We couldn't delete your account. Please try again."));
       }
     } finally {
       setPassword('');
@@ -50,16 +51,16 @@ export default function AccountSettings({
   return (
     <div className="shell">
       <main>
-        <h1>Ustawienia konta</h1>
+        <h1>{t("Account settings")}</h1>
         <p>{email}</p>
-        <p>Usunięcie konta trwale usuwa Twoje zadania i kończy wszystkie sesje.</p>
+        <p>{t("Deleting your account permanently removes your tasks and signs you out on all devices.")}</p>
         {isAdmin && (
-          <p>Jeśli jesteś jedynym aktywnym administratorem, przed usunięciem konta przekaż uprawnienia innemu użytkownikowi.</p>
+          <p>{t("If you are the only active administrator, grant another user administrator access first.")}</p>
         )}
         {confirming ? (
           <form onSubmit={deleteAccount} className="account-delete-form">
             <label>
-              Potwierdź usunięcie aktualnym hasłem
+              {t("Enter your current password to confirm deletion")}
               <input
                 type="password"
                 autoComplete="current-password"
@@ -81,16 +82,16 @@ export default function AccountSettings({
                   setError('');
                 }}
               >
-                Anuluj
+                {t("Cancel")}
               </button>
               <button className="danger" type="submit" disabled={saving}>
-                {saving ? 'Usuwanie…' : 'Trwale usuń konto'}
+                {saving ? t("Deleting…") : t("Permanently delete account")}
               </button>
             </div>
           </form>
         ) : (
           <button className="danger" type="button" onClick={() => setConfirming(true)}>
-            Usuń konto
+            {t("Delete account")}
           </button>
         )}
       </main>

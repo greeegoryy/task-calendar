@@ -1,3 +1,4 @@
+import { language, t } from './language';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { apiRequest, ApiError } from './api';
@@ -6,7 +7,6 @@ import AdminTasks from './AdminTasks';
 import AdminAuditLogs from './AdminAuditLogs';
 
 import './admin.css';
-
 
 type AdminUser = {
   id: string;
@@ -30,18 +30,17 @@ const TABS: {
 }[] = [
   {
     id: 'users',
-    label: 'Użytkownicy'
+    label: t("Users")
   },
   {
     id: 'tasks',
-    label: 'Zadania'
+    label: t("Tasks")
   },
   {
     id: 'audit',
-    label: 'Historia aktywności'
+    label: t("Activity log")
   }
 ];
-
 
 export default function AdminPanel({
   currentUserId,
@@ -70,11 +69,6 @@ export default function AdminPanel({
   const [accessRevoked, setAccessRevoked] =
     useState(false);
 
-
-  // =========================
-  // LOAD USERS
-  // =========================
-
   const loadUsers = useCallback(async () => {
 
     if (usersRequestInFlight.current) return;
@@ -90,10 +84,10 @@ export default function AdminPanel({
       if (err instanceof ApiError && err.status === 401) {
         onSessionExpired();
       } else if (err instanceof ApiError && err.status === 403) {
-        setError('Nie masz uprawnień administratora.');
+        setError(t("You don't have administrator access."));
         setAccessRevoked(true);
       } else {
-        setUsersError('Nie udało się pobrać użytkowników.');
+        setUsersError(t("Could not load users."));
       }
     } finally {
       usersRequestInFlight.current = false;
@@ -107,11 +101,6 @@ export default function AdminPanel({
     }
   }, [activeTab, usersLoaded, accessRevoked, loadUsers]);
 
-
-  // =========================
-  // CHANGE USER ROLE
-  // =========================
-
   const changeRole = async (target: AdminUser) => {
 
     if (savingId !== null || accessRevoked) {
@@ -122,8 +111,8 @@ export default function AdminPanel({
 
     const confirmed = window.confirm(
       newRole
-        ? `Nadać uprawnienia administratora użytkownikowi ${target.email}?`
-        : `Odebrać uprawnienia administratora użytkownikowi ${target.email}?`
+        ? t("Grant administrator access to {value}?", target.email)
+        : t("Revoke administrator access for {value}?", target.email)
     );
 
     if (!confirmed) {
@@ -162,19 +151,17 @@ export default function AdminPanel({
         setAccessRevoked(true);
 
         setError(
-          'Twoje uprawnienia administratora zostały odebrane. Wróć do kalendarza.'
+          t("Your administrator access has been revoked. Return to the calendar.")
         );
 
         return;
-
       }
 
       setSuccess(
         newRole
-          ? `Nadano uprawnienia administratora: ${target.email}`
-          : `Odebrano uprawnienia administratora: ${target.email}`
+          ? t("Granted administrator access to {value}", target.email)
+          : t("Revoked administrator access for {value}", target.email)
       );
-
     } catch (err) {
 
       if (err instanceof ApiError) {
@@ -189,55 +176,47 @@ export default function AdminPanel({
           setAccessRevoked(true);
 
           setError(
-            'Nie masz uprawnień administratora.'
+            t("You don't have administrator access.")
           );
 
           return;
-
         }
 
         if (err.status === 409) {
 
           setError(
-            'Nie można odebrać uprawnień ostatniemu aktywnemu administratorowi.'
+            t("You cannot revoke the last active administrator's access.")
           );
 
           return;
-
         }
 
         if (err.status === 400) {
 
           setError(
-            'Nie można nadać uprawnień nieaktywnemu użytkownikowi.'
+            t("You cannot grant administrator access to an inactive user.")
           );
 
           return;
-
         }
 
         if (err.status === 404) {
 
           setError(
-            'Wybrany użytkownik już nie istnieje.'
+            t("This user no longer exists.")
           );
 
           return;
-
         }
-
       }
 
       setError(
-        'Nie udało się zmienić uprawnień użytkownika.'
+        t("Could not change user permissions.")
       );
-
     } finally {
 
       setSavingId(null);
-
     }
-
   };
 
   const removeUser = async (target: AdminUser) => {
@@ -245,7 +224,7 @@ export default function AdminPanel({
       return;
     }
 
-    if (!window.confirm(`Trwale usunąć konto ${target.email} i wszystkie jego zadania?`)) {
+    if (!window.confirm(t("Permanently delete the account for {value} and all its tasks?", target.email))) {
       return;
     }
 
@@ -256,41 +235,34 @@ export default function AdminPanel({
     try {
       await apiRequest<void>(`/admin/users/${target.id}`, { method: 'DELETE' });
       setUsers(previous => previous.filter(user => user.id !== target.id));
-      setSuccess(`Usunięto konto ${target.email}.`);
+      setSuccess(t("Deleted the account for {value}.", target.email));
     } catch (err) {
       const status = err instanceof ApiError ? err.status : undefined;
       if (status === 401) {
         onSessionExpired();
       } else if (status === 403) {
         setAccessRevoked(true);
-        setError('Nie masz uprawnień administratora.');
+        setError(t("You don't have administrator access."));
       } else if (status === 409) {
-        setError('Przed usunięciem konta odbierz mu uprawnienia administratora.');
+        setError(t("Revoke administrator access before deleting this account."));
         await loadUsers();
       } else if (status === 404) {
         setUsers(previous => previous.filter(user => user.id !== target.id));
-        setError('Wybrane konto już nie istnieje.');
+        setError(t("This account no longer exists."));
       } else {
-        setError('Nie udało się usunąć konta.');
+        setError(t("Could not delete the account."));
       }
     } finally {
       setSavingId(null);
     }
   };
 
-
-  // =========================
-  // CHANGE TAB
-  // =========================
-
   const changeTab = (tab: AdminTab) => {
 
     setError('');
     setSuccess('');
     setActiveTab(tab);
-
   };
-
 
   const activeUsers = users.filter(
     user => user.is_active
@@ -300,60 +272,38 @@ export default function AdminPanel({
     user => user.is_active && user.is_admin
   ).length;
 
-
-  // =========================
-  // COMPONENT UI
-  // =========================
-
   return (
-
     <div className="shell admin-panel">
-
       <header>
-
         <div>
-
           <div className="eyebrow">
-            PLANORIVA ADMINISTRATION
+            PLANORIVA
           </div>
-
-          <h1>Panel administratora</h1>
-
+          <h1>{t("Admin panel")}</h1>
           <p>
-            Zarządzaj użytkownikami, zadaniami
-            i historią aktywności.
+            {t("Manage users, tasks and activity logs.")}
           </p>
-
         </div>
-
       </header>
 
-
       {accessRevoked ? (
-
         <main className="admin-content">
-
           <div className="error" role="alert">
 
-            {error || 'Nie masz uprawnień administratora.'}
-
+            {error || t("You don't have administrator access.")}
           </div>
-
         </main>
-
       ) : (
-
         <>
 
           {/* ADMIN NAVIGATION */}
 
           <nav
             className="admin-tabs"
-            aria-label="Panel administratora"
+            aria-label={t("Admin panel")}
           >
 
             {TABS.map(tab => (
-
               <button
                 key={tab.id}
                 type="button"
@@ -368,33 +318,21 @@ export default function AdminPanel({
               >
                 {tab.label}
               </button>
-
             ))}
-
           </nav>
-
-
           <main className="admin-content">
 
             {/* USERS TAB */}
 
             {activeTab === 'users' && (
-
               <div className="admin-users">
-
                 <div className="admin-section-header">
-
                   <div>
-
-                    <h2>Zarządzanie użytkownikami</h2>
-
+                    <h2>{t("Manage users")}</h2>
                     <p>
-                      Zarządzaj kontami i uprawnieniami
-                      użytkowników Planoriva.
+                      {t("Manage Planoriva accounts and permissions.")}
                     </p>
-
                   </div>
-
                   <button
                     type="button"
                     disabled={loading || savingId !== null}
@@ -404,136 +342,90 @@ export default function AdminPanel({
                       void loadUsers();
                     }}
                   >
-                    Odśwież
+                    {t("Refresh")}
                   </button>
-
                 </div>
-
 
                 {/* USER STATISTICS */}
 
                 <div className="admin-stats-grid">
-
                   <div className="admin-stat-card">
-
                     <span>
-                      Wszyscy użytkownicy
+                      {t("All users")}
                     </span>
-
                     <strong>
                       {users.length}
                     </strong>
-
                   </div>
-
-
                   <div className="admin-stat-card completed">
-
                     <span>
-                      Aktywne konta
+                      {t("Active accounts")}
                     </span>
-
                     <strong>
                       {activeUsers}
                     </strong>
-
                   </div>
-
-
                   <div className="admin-stat-card">
-
                     <span>
-                      Administratorzy
+                      {t("Administrators")}
                     </span>
-
                     <strong>
                       {administrators}
                     </strong>
-
                   </div>
-
                 </div>
 
-
                 {(error || usersError) && (
-
                   <div className="error" role="alert">
                     {error || usersError}
                   </div>
-
                 )}
 
-
                 {success && (
-
                   <div
                     className="admin-success"
                     role="status"
                   >
                     {success}
                   </div>
-
                 )}
-
 
                 {/* USERS TABLE */}
 
                 {loading ? (
-
-                  <p>Ładowanie użytkowników...</p>
-
+                  <p>{t("Loading users…")}</p>
                 ) : (
-
                   <div className="admin-table-wrapper">
-
                     <table className="admin-table">
-
                       <thead>
-
                         <tr>
-
-                          <th>Użytkownik</th>
+                          <th>{t("User")}</th>
                           <th>Status</th>
-                          <th>Rola</th>
-                          <th>Data rejestracji</th>
-                          <th>Akcje</th>
-
+                          <th>{t("Role")}</th>
+                          <th>{t("Registered on")}</th>
+                          <th>{t("Actions")}</th>
                         </tr>
-
                       </thead>
-
-
                       <tbody>
 
                         {users.map(user => (
-
                           <tr key={user.id}>
-
                             <td>
-
                               <div className="admin-user-name">
 
                                 {user.first_name}
 
                                 {user.id === currentUserId && (
-
                                   <span className="admin-self">
-                                    Ty
+                                    {t("You")}
                                   </span>
-
                                 )}
-
                               </div>
-
                               <div className="admin-user-email">
                                 {user.email}
                               </div>
-
                             </td>
-
-
                             <td>
-
                               <span
                                 className={
                                   user.is_active
@@ -543,16 +435,12 @@ export default function AdminPanel({
                               >
                                 {
                                   user.is_active
-                                    ? 'Aktywne'
-                                    : 'Nieaktywne'
+                                    ? t("Active")
+                                    : t("Inactive")
                                 }
                               </span>
-
                             </td>
-
-
                             <td>
-
                               <span
                                 className={
                                   user.is_admin
@@ -563,27 +451,20 @@ export default function AdminPanel({
                                 {
                                   user.is_admin
                                     ? 'Administrator'
-                                    : 'Użytkownik'
+                                    : t("User")
                                 }
                               </span>
-
                             </td>
-
-
                             <td>
 
                               {new Date(
                                 user.created_at
-                              ).toLocaleString('pl-PL', {
+                              ).toLocaleString(language === 'pl' ? 'pl-PL' : 'en-GB', {
                                 dateStyle: 'short',
                                 timeStyle: 'short'
                               })}
-
                             </td>
-
-
                             <td>
-
                               <div className="admin-table-actions" aria-busy={savingId === user.id}>
                                 <button
                                   type="button"
@@ -591,7 +472,7 @@ export default function AdminPanel({
                                   disabled={savingId !== null || (!user.is_active && !user.is_admin)}
                                   onClick={() => void changeRole(user)}
                                 >
-                                  {user.is_admin ? 'Odbierz admina' : 'Nadaj admina'}
+                                  {user.is_admin ? t("Revoke admin") : t("Grant admin")}
                                 </button>
 
                                 {!user.is_admin && (
@@ -601,47 +482,31 @@ export default function AdminPanel({
                                     disabled={savingId !== null}
                                     onClick={() => void removeUser(user)}
                                   >
-                                    Usuń konto
+                                    {t("Delete account")}
                                   </button>
                                 )}
                               </div>
-
                             </td>
-
                           </tr>
-
                         ))}
 
-
                         {users.length === 0 && (
-
                           <tr>
-
                             <td colSpan={5}>
-                              Brak użytkowników.
+                              {t("No users.")}
                             </td>
-
                           </tr>
-
                         )}
-
                       </tbody>
-
                     </table>
-
                   </div>
-
                 )}
-
               </div>
-
             )}
-
 
             {/* TASKS TAB */}
 
             {activeTab === 'tasks' && (
-
               <AdminTasks
                 users={users}
                 usersLoading={loading || savingId !== null}
@@ -649,28 +514,19 @@ export default function AdminPanel({
                 loadUsers={loadUsers}
                 onSessionExpired={onSessionExpired}
               />
-
             )}
-
 
             {/* AUDIT LOGS TAB */}
 
             {activeTab === 'audit' && (
-
               <AdminAuditLogs
                 onSessionExpired={onSessionExpired}
               />
-
             )}
-
           </main>
-
         </>
-
       )}
-
     </div>
-
   );
 
 }

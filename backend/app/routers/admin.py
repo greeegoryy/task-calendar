@@ -22,10 +22,6 @@ router = APIRouter(
 )
 
 
-# =========================
-# RESPONSE SCHEMAS
-# =========================
-
 class AdminUserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -85,10 +81,6 @@ class AdminTaskStats(BaseModel):
     pending: int
 
 
-# =========================
-# HELPERS
-# =========================
-
 def lock_admin(
     db: Session,
     current_admin: User,
@@ -113,6 +105,13 @@ def lock_admin(
     return actor
 
 
+def lock_task(db: Session, task_id: UUID) -> Task:
+    task = db.get(Task, task_id, with_for_update=True, populate_existing=True)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    return task
+
+
 def task_response(
     task: Task,
     email: str | None,
@@ -132,10 +131,6 @@ def task_response(
     )
 
 
-# =========================
-# LIST USERS
-# =========================
-
 @router.get(
     "/users",
     response_model=list[AdminUserOut],
@@ -147,10 +142,6 @@ def list_users(
         select(User).order_by(User.created_at.desc())
     ).all()
 
-
-# =========================
-# LIST AUDIT LOGS
-# =========================
 
 @router.get(
     "/audit-logs",
@@ -200,10 +191,6 @@ def list_audit_logs(
     )
 
 
-# =========================
-# UPDATE USER ROLE
-# =========================
-
 @router.patch(
     "/users/{user_id}/role",
     response_model=AdminUserOut,
@@ -219,12 +206,7 @@ def update_user_role(
 
         actor = lock_admin(db, current_admin)
 
-        target_user = db.scalar(
-            select(User)
-            .where(User.id == user_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
+        target_user = db.get(User, user_id, with_for_update=True, populate_existing=True)
 
         if target_user is None:
             raise HTTPException(
@@ -318,10 +300,6 @@ def admin_delete_user(
     db.commit()
 
 
-# =========================
-# TASK STATISTICS
-# =========================
-
 @router.get(
     "/tasks/stats",
     response_model=AdminTaskStats,
@@ -344,10 +322,6 @@ def task_statistics(
         pending=total - completed,
     )
 
-
-# =========================
-# LIST ALL TASKS
-# =========================
 
 @router.get(
     "/tasks",
@@ -446,10 +420,6 @@ def list_all_tasks(
     )
 
 
-# =========================
-# UPDATE ANY TASK
-# =========================
-
 @router.put(
     "/tasks/{task_id}",
     response_model=AdminTaskOut,
@@ -463,18 +433,7 @@ def admin_update_task(
     try:
         actor = lock_admin(db, current_admin)
 
-        task = db.scalar(
-            select(Task)
-            .where(Task.id == task_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-
-        if task is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Task not found.",
-            )
+        task = lock_task(db, task_id)
 
         owner_email = None
         owner_first_name = None
@@ -529,10 +488,6 @@ def admin_update_task(
         raise
 
 
-# =========================
-# DELETE ANY TASK
-# =========================
-
 @router.delete(
     "/tasks/{task_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -545,18 +500,7 @@ def admin_delete_task(
     try:
         actor = lock_admin(db, current_admin)
 
-        task = db.scalar(
-            select(Task)
-            .where(Task.id == task_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-
-        if task is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Task not found.",
-            )
+        task = lock_task(db, task_id)
 
         task_owner_id = task.user_id
         task_title = task.title

@@ -1,10 +1,11 @@
-
 import os
 import ssl
 import smtplib
 
 from email.message import EmailMessage
 from urllib.parse import urlencode
+
+from app.language import Language
 
 
 SMTP_HOST = os.environ["SMTP_HOST"]
@@ -23,6 +24,7 @@ APP_BASE_URL = os.getenv(
 def send_activation_email(
     recipient_email: str,
     activation_token: str,
+    language: Language,
 ) -> None:
     query = urlencode({"token": activation_token})
 
@@ -33,18 +35,24 @@ def send_activation_email(
     message = EmailMessage()
     message["From"] = SMTP_FROM_EMAIL
     message["To"] = recipient_email
-    message["Subject"] = "Planoriva - Activate your account"
-
-    message.set_content(
-        "Hello!\n\n"
-        "Welcome to Planoriva.\n\n"
-        "To activate your account, open the following link:\n\n"
-        f"{activation_link}\n\n"
-        "This link expires in 24 hours.\n\n"
-        "If you did not register for Planoriva, "
-        "you can ignore this message.\n\n"
-        "Planoriva Team"
-    )
+    if language == "pl":
+        message["Subject"] = "Planoriva – aktywuj konto"
+        message.set_content(
+            "Witaj w Planoriva!\n\n"
+            "Otwórz poniższy link, aby ustawić hasło i aktywować konto. "
+            "Link jest jednorazowy i ważny przez 24 godziny.\n\n"
+            f"{activation_link}\n\n"
+            "Jeśli to nie Ty zakładasz konto, zignoruj tę wiadomość."
+        )
+    else:
+        message["Subject"] = "Planoriva - Activate your account"
+        message.set_content(
+            "Welcome to Planoriva!\n\n"
+            "Open the link below to set your password and activate your account. "
+            "This single-use link expires in 24 hours.\n\n"
+            f"{activation_link}\n\n"
+            "If you did not sign up, you can ignore this message."
+        )
 
     with smtplib.SMTP(
         SMTP_HOST,

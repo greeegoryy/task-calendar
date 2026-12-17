@@ -1,3 +1,4 @@
+import { t } from './language';
 
 import { useState } from 'react';
 
@@ -24,17 +25,17 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
     setError('');
 
     if (!token) {
-      setError('Wklej prawidłowy link aktywacyjny z wiadomości Planoriva.');
+      setError(t("Paste a valid activation link from your Planoriva email."));
       return;
     }
 
     if (password.length < 12 || password.length > 128) {
-      setError('Hasło musi mieć od 12 do 128 znaków.');
+      setError(t("Your password must be between 12 and 128 characters."));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Hasła nie są identyczne.');
+      setError(t("Passwords do not match."));
       return;
     }
 
@@ -57,8 +58,8 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 400
-          ? 'Link aktywacyjny jest nieprawidłowy lub wygasł.'
-          : 'Nie udało się aktywować konta. Spróbuj ponownie.'
+          ? t("This activation link is invalid or has expired.")
+          : t("We couldn't activate your account. Please try again.")
       );
     } finally {
       setLoading(false);
@@ -70,27 +71,27 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
       <header>
         <div>
           <span className="eyebrow">PLANORIVA</span>
-          <h1>Aktywacja konta</h1>
-          <p>Ustaw hasło, aby aktywować swoje konto.</p>
+          <h1>{t("Account activation")}</h1>
+          <p>{t("Set a password to activate your account.")}</p>
         </div>
       </header>
 
       <main>
         {success ? (
           <section>
-            <h2>Konto zostało aktywowane!</h2>
-            <p>Możesz teraz przejść do Planoriva.</p>
+            <h2>{t("Your account is active!")}</h2>
+            <p>{t("You can now sign in to Planoriva.")}</p>
             {onBackToLogin ? (
-              <button type="button" onClick={onBackToLogin}>Wróć do logowania</button>
+              <button type="button" onClick={onBackToLogin}>{t("Back to sign in")}</button>
             ) : (
-              <a href="/">Przejdź do kalendarza</a>
+              <a href="/">{t("Go to calendar")}</a>
             )}
           </section>
         ) : (
           <form onSubmit={activate}>
             {onBackToLogin && (
               <label>
-                Link aktywacyjny z wiadomości e-mail
+                {t("Activation link from your email")}
                 <input
                   type="url"
                   autoCapitalize="none"
@@ -105,7 +106,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
 
             {!onBackToLogin && !token && (
               <div className="error" role="alert">
-                Brakuje tokenu aktywacyjnego.
+                {t("The activation token is missing.")}
               </div>
             )}
 
@@ -116,7 +117,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
             )}
 
             <label>
-              Hasło
+              {t("Password")}
               <input
                 type="password"
                 autoComplete="new-password"
@@ -131,7 +132,7 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
             </label>
 
             <label>
-              Potwierdź hasło
+              {t("Confirm password")}
               <input
                 type="password"
                 autoComplete="new-password"
@@ -151,11 +152,11 @@ export default function ActivateAccount({ onBackToLogin }: ActivateAccountProps)
               disabled={loading || (!onBackToLogin && !token)}
             >
               {loading
-                ? 'Aktywowanie...'
-                : 'Aktywuj konto'}
+                ? t("Activating…")
+                : t("Activate account")}
             </button>
             {onBackToLogin && (
-              <button type="button" onClick={onBackToLogin}>Wróć do logowania</button>
+              <button type="button" onClick={onBackToLogin}>{t("Back to sign in")}</button>
             )}
           </form>
         )}

@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -14,20 +13,9 @@ from sqlalchemy.orm import Session
 
 @pytest.fixture
 def admin_accounts(test_db_engine):
-    from app import database
     from app.models.user import User
     from app.models.user_session import UserSession
-    from app.session_security import hash_session_token
-
-    # Prevent accidental execution against another database.
-    if (
-        database.engine.url.database != "calendar_test"
-        or test_db_engine.url.database != "calendar_test"
-        or database.engine.url != test_db_engine.url
-    ):
-        raise RuntimeError(
-            "Admin tests require an isolated calendar_test database"
-        )
+    from app.tokens import hash_token
 
     accounts = {
         "admin": {
@@ -54,7 +42,7 @@ def admin_accounts(test_db_engine):
 
                 session = UserSession(
                     user_id=account["id"],
-                    token_hash=hash_session_token(
+                    token_hash=hash_token(
                         account["token"]
                     ),
                     expires_at=(
@@ -86,22 +74,6 @@ def admin_accounts(test_db_engine):
                            FROM tasks
                            WHERE user_id IN (:admin_id, :user_id)
                        )
-                """),
-                params,
-            )
-
-            connection.execute(
-                text("""
-                    DELETE FROM tasks
-                    WHERE user_id IN (:admin_id, :user_id)
-                """),
-                params,
-            )
-
-            connection.execute(
-                text("""
-                    DELETE FROM user_sessions
-                    WHERE user_id IN (:admin_id, :user_id)
                 """),
                 params,
             )
@@ -778,7 +750,7 @@ def test_self_service_account_deletion(
     from app.models.user import User
     from app.models.user_session import UserSession
     from app.security import hash_password
-    from app.session_security import hash_session_token
+    from app.tokens import hash_token
 
     user_id = admin_accounts["user"]["id"]
     task_id = UUID(regular_user_task["id"])
@@ -806,7 +778,7 @@ def test_self_service_account_deletion(
         )
         other_session = UserSession(
             user_id=user_id,
-            token_hash=hash_session_token(extra_session_token),
+            token_hash=hash_token(extra_session_token),
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
         )
         db.add_all([activation, other_session])
@@ -923,3 +895,14 @@ def test_admin_can_delete_account_after_revoking_admin_role(
         assert audit.user_id == actor_id
         assert audit.action == "ADMIN_USER_DELETED"
         assert audit.details == {"result": "success"}
+
+
+def test_personal_calendar_cannot_access_another_users_task(
+    admin_client, regular_client, regular_user_task, task_payload
+):
+    # Even administrators must use the audited admin endpoints for another user's data.
+    path = f"/api/tasks/{regular_user_task['id']}"
+    assert admin_client.get(path).status_code == 404
+    assert admin_client.put(path, json={**task_payload, "title": "Changed"}).status_code == 404
+    assert admin_client.delete(path).status_code == 404
+    assert regular_client.get(path).json() == regular_user_task

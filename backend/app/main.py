@@ -1,82 +1,57 @@
-from fastapi import FastAPI, Request
-from fastapi.exceptions import HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import ALLOWED_ORIGINS
 from app.csrf import check_csrf
 from app.database import engine
-from app.routers.admin import router as admin_router
-from app.routers.auth import router as auth_router
-from app.routers.tasks import router as tasks_router
+from app.language import request_language
+from app.routers import admin, auth, tasks
 
+app = FastAPI(title="Planoriva API", version="1.0.0")
 
-# =========================
-# FASTAPI APPLICATION
-# =========================
-
-app = FastAPI(
-    title="Planoriva API",
-    version="1.0.0"
-)
-
-
-# =========================
-# CSRF PROTECTION
-# =========================
 
 @app.middleware("http")
 async def csrf_middleware(request: Request, call_next):
     try:
         check_csrf(request)
     except HTTPException as exc:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={"detail": exc.detail},
-        )
-
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
     return await call_next(request)
 
-
-# =========================
-# CORS CONFIGURATION
-# =========================
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(ALLOWED_ORIGINS),
     allow_credentials=True,
-    allow_methods=[
-        "GET",
-        "PATCH",
-        "POST",
-        "PUT",
-        "DELETE",
-        "OPTIONS",
-    ],
-    allow_headers=[
-        "Content-Type",
-        "X-CSRF-Token",
-    ],
+    allow_methods=["GET", "PATCH", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 
 
-# =========================
-# HEALTH CHECK
-# =========================
+@app.get("/api/language")
+async def language(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return {"language": request_language(request)}
 
-@app.get("/health")
-def health():
-    with engine.connect() as conn:
-        conn.exec_driver_sql("SELECT 1")
 
+@app.get("/live")
+async def live():
+    """Liveness must stay independent of the database and the worker thread pool."""
     return {"status": "ok"}
 
 
-# =========================
-# API ROUTERS
-# =========================
+@app.get("/health")
+def health():
+    try:
+        with engine.connect() as conn:
+            conn.exec_driver_sql("SELECT 1")
+    except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return {"status": "ok"}
 
-app.include_router(tasks_router)
-app.include_router(auth_router)
-app.include_router(admin_router)
+
+app.include_router(tasks.router)
+app.include_router(auth.router)
+app.include_router(admin.router)

@@ -19,3 +19,4 @@ ios/
 # Local editor files
 .vscode
 .idea
+*.backup

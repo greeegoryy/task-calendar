@@ -9,3 +9,5 @@ ALLOWED_ORIGINS = {
     ).split(",")
     if origin.strip()
 }
+
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").lower() != "false"
